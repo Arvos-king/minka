@@ -42,7 +42,12 @@ export const TEXTES = {
       corps: 'Contenu de la note',
       rendrePrivee: 'Rendre la note privée',
       partager: 'Partager la note avec le foyer',
+      envoyer: 'Envoyer',
+      copiee: 'Note copiée',
+      envoiImpossible: 'La note n’a pas pu être copiée.',
     },
+
+    liens: { titre: 'Liens et numéros de la note' },
 
     corbeille: {
       titre: 'Corbeille',
@@ -123,7 +128,12 @@ export const TEXTES = {
       corps: 'Note content',
       rendrePrivee: 'Make the note private',
       partager: 'Share the note with the household',
+      envoyer: 'Send',
+      copiee: 'Note copied',
+      envoiImpossible: 'The note could not be copied.',
     },
+
+    liens: { titre: 'Links and numbers in the note' },
 
     corbeille: {
       titre: 'Bin',

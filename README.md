@@ -814,6 +814,18 @@ sans quoi chacun pourrait retirer à l'autre une note qu'il a écrite.
 C'est de la discrétion entre comptes, pas du chiffrement : qui administre le
 serveur peut lire la base et ses sauvegardes.
 
+**Les liens et les numéros.** Téléphones, courriels et sites sont relevés dans
+la note et proposés en boutons sous le texte, avec ce qui les accompagne sur
+leur ligne (« Nounou »). Un champ de saisie
+ne sait pas afficher de lien, et un mode « lecture » coûterait un geste de plus
+avant d'écrire. Seuls les numéros complets comptent : un code, une date ou un
+IBAN n'en sont pas. Un site doit commencer par `http://`, `https://` ou `www.`.
+
+**Envoyer une note.** Le bouton ouvre le menu de partage de l'appareil (SMS,
+messagerie, courriel…) ; là où il n'existe pas, dont l'accès en HTTP par
+l'adresse locale, la note est copiée. Part une copie du texte : ni lien vers
+Minka, ni accès ouvert.
+
 | Route | Effet |
 | --- | --- |
 | `GET /api/notes/items` | Liste, épinglées d'abord |
@@ -1657,6 +1669,8 @@ exactes les routes des modules, et `/recettes/12` retomberait sur l'accueil.
 - [x] **Notes : recherche, corbeille et notes privées** : trouver hors ligne,
       revenir sur une suppression pendant trente jours, et garder un cadeau
       secret.
+- [x] **Notes : envoi et liens** : partager une note vers une autre
+      application, appeler ou ouvrir ce qu'elle contient d'un tap.
 
 Pistes pour la suite : chaque nouveau module suit le mode d'emploi ci-dessus.
 Côté hors ligne, l'étape suivante serait la **file d'écriture** :

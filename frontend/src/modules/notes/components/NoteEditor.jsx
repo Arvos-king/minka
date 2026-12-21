@@ -3,10 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeftIcon, TrashIcon } from '../../../components/icons.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { T as SOCLE } from '../../../textes.js';
+import { envoyer, texteAEnvoyer } from '../envoi.js';
 import { lignesEnTexte, texteEnLignes } from '../liste.js';
-import { CadenasIcon, ListeIcon, PinIcon, TexteIcon } from '../NotesIcon.jsx';
+import { CadenasIcon, EnvoyerIcon, ListeIcon, PinIcon, TexteIcon } from '../NotesIcon.jsx';
 import { T } from '../textes.js';
 import { useEdition } from '../useEdition.js';
+import { Liens } from './Liens.jsx';
 import { ListeEditor } from './ListeEditor.jsx';
 
 /**
@@ -43,6 +45,15 @@ export function NoteEditor({ note, onEnregistree, onEpingler, onSupprimer, onClo
 
   const [pinned, setPinned] = useState(note.pinned ?? false);
 
+  // Ce que l'envoi a donné, quand l'écran ne le montre pas de lui-même.
+  const [retour, setRetour] = useState(null);
+
+  useEffect(() => {
+    if (retour === null) return undefined;
+    const minuteur = setTimeout(() => setRetour(null), 4000);
+    return () => clearTimeout(minuteur);
+  }, [retour]);
+
   const champCorps = useRef(null);
   const champTitre = useRef(null);
 
@@ -74,6 +85,13 @@ export function NoteEditor({ note, onEnregistree, onEpingler, onSupprimer, onClo
     if (etat !== 'conflit' && !(await enregistrer())) return;
     await onSupprimer(id);
     onClose();
+  }
+
+  /** Sans attendre l'enregistrement : le téléphone n'ouvre son menu que sur le geste. */
+  async function envoyerAilleurs() {
+    const resultat = await envoyer(texteAEnvoyer(contenu));
+    if (resultat === 'copie') setRetour(T.editeur.copiee);
+    if (resultat === 'echec') setRetour(T.editeur.envoiImpossible);
   }
 
   function basculerEpingle() {
@@ -229,14 +247,23 @@ export function NoteEditor({ note, onEnregistree, onEpingler, onSupprimer, onClo
           />
         )}
 
+        <Liens contenu={contenu} />
+
         {id !== null && (
-          <div className="pb-safe shrink-0 py-4">
+          <div className="pb-safe flex shrink-0 flex-wrap items-center gap-2 py-4">
+            <Button size="sm" variant="secondary" onClick={envoyerAilleurs}>
+              <EnvoyerIcon className="size-4" />
+              {T.editeur.envoyer}
+            </Button>
             {/* Sans confirmation : la note part à la corbeille, et l'écran des
                 notes propose aussitôt d'annuler. */}
             <Button size="sm" variant="ghost" onClick={supprimer} className="text-danger">
               <TrashIcon className="size-4" />
               {SOCLE.commun.supprimer}
             </Button>
+            <p role="status" className="text-sm text-sand-600">
+              {retour}
+            </p>
           </div>
         )}
       </div>
