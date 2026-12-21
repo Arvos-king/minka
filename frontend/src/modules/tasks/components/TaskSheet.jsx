@@ -5,7 +5,10 @@ import { aujourdhui, decalerJours } from '../../../lib/dates.js';
 import { couleurPersonne } from '../../../lib/people.js';
 import { T as SOCLE } from '../../../textes.js';
 import { RYTHMES } from '../echeance.js';
+import { DrapeauIcon } from '../icones.jsx';
+import { teinteListe } from '../listes.js';
 import { T } from '../textes.js';
+import { SousTachesChamp, ligneDeSaisie } from './SousTachesChamp.jsx';
 
 const RACCOURCIS_DATE = [
   { libelle: T.feuille.raccourcis.sansDate, jours: null },
@@ -17,16 +20,23 @@ const RACCOURCIS_DATE = [
 /**
  * Saisie d'une tâche, dans un panneau glissé depuis le bas.
  *
- * @param {object|null} task  tâche à modifier, ou null pour une création
+ * @param {object} task  tâche à modifier ; sans `id`, une création, avec ce que
+ *   la vue d'où elle part permet de préremplir
+ * @param {string|null} rappels  l'état des rappels ici — voir `useRappels.js`
  */
-export function TaskSheet({ task, people, onSave, onDelete, onClose }) {
-  const enEdition = Boolean(task?.id);
+export function TaskSheet({ task, people, lists, rappels, onSave, onDelete, onClose }) {
+  const enEdition = Boolean(task.id);
 
-  const [title, setTitle] = useState(task?.title ?? '');
-  const [dueOn, setDueOn] = useState(task?.dueOn ?? null);
-  const [recurrence, setRecurrence] = useState(task?.recurrence ?? null);
-  const [assigneeId, setAssigneeId] = useState(task?.assigneeId ?? null);
-  const [note, setNote] = useState(task?.note ?? '');
+  const [title, setTitle] = useState(task.title ?? '');
+  const [dueOn, setDueOn] = useState(task.dueOn ?? null);
+  const [dueTime, setDueTime] = useState(task.dueTime ?? null);
+  const [recurrence, setRecurrence] = useState(task.recurrence ?? null);
+  const [assigneeId, setAssigneeId] = useState(task.assigneeId ?? null);
+  const [note, setNote] = useState(task.note ?? '');
+  const [listId, setListId] = useState(task.listId ?? null);
+  const [flagged, setFlagged] = useState(task.flagged ?? false);
+  const [lignes, setLignes] = useState(() => (task.subtasks ?? []).map(ligneDeSaisie));
+  const [lignesTouchees, setLignesTouchees] = useState(false);
 
   const [enregistrement, setEnregistrement] = useState(false);
   const [erreur, setErreur] = useState(null);
@@ -64,9 +74,21 @@ export function TaskSheet({ task, people, onSave, onDelete, onClose }) {
         ...(enEdition ? { id: task.id } : {}),
         title: title.trim(),
         dueOn,
+        dueTime: dueOn ? dueTime : null,
         recurrence,
         assigneeId,
         note: note.trim() || null,
+        listId,
+        flagged,
+        // Seulement si on les a touchées : renvoyer la liste telle qu'elle était
+        // à l'ouverture effacerait une étape ajoutée par l'autre entre-temps.
+        ...(lignesTouchees
+          ? {
+              subtasks: lignes
+                .map((ligne) => ({ id: ligne.id, title: ligne.title.trim() }))
+                .filter((ligne) => ligne.title !== ''),
+            }
+          : {}),
       });
       onClose();
     } catch (apiError) {
@@ -108,6 +130,65 @@ export function TaskSheet({ task, people, onSave, onDelete, onClose }) {
             className="min-h-12 w-full rounded-xl bg-surface px-4 ring-1 ring-sand-300 outline-none placeholder:text-sand-400 focus:ring-2 focus:ring-brand-600"
           />
 
+          <SousTachesChamp
+            lignes={lignes}
+            onChange={(suivantes) => {
+              setLignes(suivantes);
+              setLignesTouchees(true);
+            }}
+          />
+
+          <button
+            type="button"
+            onClick={() => setFlagged((v) => !v)}
+            aria-pressed={flagged}
+            className={[
+              'inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-medium ring-1 transition',
+              flagged
+                ? 'bg-amber-50 text-amber-800 ring-amber-200'
+                : 'bg-surface text-sand-600 ring-sand-300',
+            ].join(' ')}
+          >
+            <DrapeauIcon plein={flagged} className={`size-4 ${flagged ? 'text-amber-500' : ''}`} />
+            {T.feuille.importante}
+          </button>
+
+          {lists.length > 0 && (
+            <div>
+              <p className="mb-2 text-sm font-medium text-sand-700">{T.feuille.liste}</p>
+              <div className="flex flex-wrap gap-2">
+                {[...lists, { id: null, name: T.listes.aucune }].map((liste) => {
+                  const actif = listId === liste.id;
+                  const teinte = teinteListe(liste);
+                  return (
+                    <button
+                      key={liste.id ?? 'aucune'}
+                      type="button"
+                      onClick={() => setListId(liste.id)}
+                      aria-pressed={actif}
+                      className={[
+                        'inline-flex min-h-10 max-w-full items-center gap-2 rounded-full bg-surface px-3 text-sm font-medium transition',
+                        actif
+                          ? `ring-2 ${teinte.texte} ${teinte.anneau}`
+                          : 'text-sand-600 ring-1 ring-sand-300',
+                      ].join(' ')}
+                    >
+                      {liste.emoji ? (
+                        <span aria-hidden="true">{liste.emoji}</span>
+                      ) : (
+                        <span
+                          className={`size-2.5 shrink-0 rounded-full ${teinte.fond}`}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="truncate">{liste.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="rounded-xl bg-surface p-3 ring-1 ring-sand-200">
             <p className="text-sm font-medium text-sand-700">{T.feuille.aFairePour}</p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -140,6 +221,36 @@ export function TaskSheet({ task, people, onSave, onDelete, onClose }) {
                 className="rounded-full bg-sand-50 px-3 py-1 text-sm text-sand-600 ring-1 ring-sand-300 outline-none focus:ring-2 focus:ring-brand-600"
               />
             </div>
+
+            {dueOn && (
+              <div className="mt-3 flex items-center gap-3 border-t border-sand-100 pt-3">
+                <label htmlFor="heure-tache" className="text-sm font-medium text-sand-700">
+                  {T.feuille.heure}
+                </label>
+                <input
+                  id="heure-tache"
+                  type="time"
+                  value={dueTime ?? ''}
+                  onChange={(e) => setDueTime(e.target.value || null)}
+                  className="min-h-10 min-w-28 rounded-lg bg-sand-50 px-3 text-sand-800 ring-1 ring-sand-300 outline-none focus:ring-2 focus:ring-brand-600"
+                />
+                {/* L'iPhone n'offre pas toujours d'effacer une heure choisie. */}
+                {dueTime && (
+                  <button
+                    type="button"
+                    onClick={() => setDueTime(null)}
+                    className="min-h-10 text-sm font-medium text-accent"
+                  >
+                    {T.feuille.sansHeure}
+                  </button>
+                )}
+              </div>
+            )}
+            {dueOn && dueTime && rappels !== null && (
+              <p className="mt-2 text-xs text-sand-500">
+                {rappels === 'actif' ? T.feuille.rappelPrevu : T.feuille.rappelAilleurs}
+              </p>
+            )}
 
             <p className="mt-4 border-t border-sand-100 pt-3 text-sm font-medium text-sand-700">
               {T.feuille.seRepete}

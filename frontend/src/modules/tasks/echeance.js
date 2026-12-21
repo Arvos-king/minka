@@ -21,6 +21,16 @@ export function formaterDate(date, langue = LANGUE) {
   return formateurDate(memeAnnee ? FORMAT_COURT : FORMAT_AVEC_ANNEE, langue).format(objet);
 }
 
+/** « mardi 17 août », pour une phrase. Même règle pour l'année. */
+export function dateLongue(date, langue = LANGUE) {
+  const objet = new Date(`${date}T12:00:00`);
+  const memeAnnee = objet.getFullYear() === new Date().getFullYear();
+  return formateurDate(
+    { weekday: 'long', day: 'numeric', month: 'long', ...(memeAnnee ? {} : { year: 'numeric' }) },
+    langue,
+  ).format(objet);
+}
+
 /**
  * @returns {{ niveau: 'aucune'|'retard'|'aujourdhui'|'bientot'|'plusTard', libelle: string|null }}
  */
@@ -41,6 +51,23 @@ export function statutEcheance(dueOn, langue = LANGUE) {
   if (jours <= 7) return { niveau: 'bientot', libelle: t.dans(jours) };
 
   return { niveau: 'plusTard', libelle: formaterDate(dueOn, langue) };
+}
+
+/** « HH:MM », à l'heure du téléphone. */
+const heureDe = (date) =>
+  `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
+/** L'échéance d'une tâche, heure comprise : celle de ce matin est en retard. */
+export function statutTache({ dueOn, dueTime }, { langue = LANGUE, maintenant = new Date() } = {}) {
+  const statut = statutEcheance(dueOn, langue);
+  // « En retard de 3 j » : à ce point, l'heure n'apprend plus rien.
+  if (!dueTime || statut.libelle === null || statut.niveau === 'retard') return statut;
+
+  const passee = statut.niveau === 'aujourdhui' && dueTime < heureDe(maintenant);
+  return {
+    niveau: passee ? 'retard' : statut.niveau,
+    libelle: `${statut.libelle} ${dueTime}`,
+  };
 }
 
 export const STYLES_ECHEANCE = {

@@ -21,7 +21,7 @@ and the addresses of the pages (`/courses`, `/recettes`).
 | **Recipes** | The household's recipes, searched by title and by ingredient, with free tags. A recipe pasted from a website is imported in one go; cooking mode shows the steps full screen, ticks them off and keeps the screen on. |
 | **Fridge** | What is left, and above all what is about to go off: the soonest use-by dates first. |
 | **Calendar** | The household's upcoming events, day by day, each for someone or for everyone — stays over several days included. |
-| **Tasks** | One list sorted by due date, with a filter per person. A recurring task reschedules itself when ticked. |
+| **Tasks** | Coloured lists, plus Today, Scheduled, All and Important views, with a filter per person. Tasks can have subtasks, be swiped to postpone or delete, and be reordered by hand. A recurring task reschedules itself when ticked, and a due time can send a [reminder](#task-reminders-optional) to your phone. |
 | **Budget** | Where the month's money goes: a total, categories with an optional monthly limit, and spending entered in three seconds. |
 | **Maintenance** | The house's upkeep plan, room by room — what needs descaling, replacing, checking — rescheduled from the day the job was done. |
 | **Notes** | What fits nowhere else: codes, measurements, gift ideas. Saved as you type; pinned notes stay on top. A note can also be a checklist with two levels — a suitcase, a picnic — that you untick in one tap and use again. Notes are searchable, can carry labels to filter by, can be kept private to their author, and stay thirty days in a bin once deleted. Phone numbers, emails and links open in one tap, and a note can be sent to another app. |
@@ -380,6 +380,27 @@ docker compose up -d --build
 The database migrations run by themselves at startup.
 
 ---
+
+## Task reminders (optional)
+
+A notification on the phone when a task with a due time comes up, even with
+Minka closed. Fill in two variables in `.env`, then run
+`docker compose up -d --build`:
+
+| Variable | Role |
+| --- | --- |
+| `PUSH_PRIVATE_KEY` | The key that signs what is sent: `openssl rand -base64 32`. Changing it means turning reminders on again on every phone |
+| `PUSH_CONTACT` | Minka's address, `https://minka.example.com`: Apple and Google ask for it |
+
+Then, **on each phone**, at the very bottom of the Tasks home screen, tap *Turn
+on*: a test notification arrives straight away. This needs the HTTPS address
+and, on iPhone, Minka added to the Home Screen.
+
+A reminder goes to the devices of the person the task is assigned to, or to
+everyone's when it is assigned to nobody or to someone without an account. It
+travels through Apple, Google, Mozilla or Microsoft depending on the browser,
+encrypted for the device; the container needs outgoing Internet access. Due
+times follow the server's time zone (`TZ`).
 
 ## Claude connector (optional)
 

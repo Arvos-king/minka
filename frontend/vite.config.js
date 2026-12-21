@@ -105,6 +105,10 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // La réception des rappels — voir `public/rappels-sw.js`.
+        importScripts: ['/rappels-sw.js'],
+        globIgnores: ['**/rappels-sw.js'],
+
         // woff2 : les polices de l'application, pour un affichage identique
         // hors ligne.
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
