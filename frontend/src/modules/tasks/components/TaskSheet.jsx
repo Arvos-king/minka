@@ -5,6 +5,8 @@ import { aujourdhui, decalerJours } from '../../../lib/dates.js';
 import { couleurPersonne } from '../../../lib/people.js';
 import { T as SOCLE } from '../../../textes.js';
 import { RYTHMES } from '../echeance.js';
+import { DrapeauIcon } from '../icones.jsx';
+import { teinteListe } from '../listes.js';
 import { T } from '../textes.js';
 
 const RACCOURCIS_DATE = [
@@ -17,16 +19,19 @@ const RACCOURCIS_DATE = [
 /**
  * Saisie d'une tâche, dans un panneau glissé depuis le bas.
  *
- * @param {object|null} task  tâche à modifier, ou null pour une création
+ * @param {object} task  tâche à modifier ; sans `id`, une création, avec ce que
+ *   la vue d'où elle part permet de préremplir
  */
-export function TaskSheet({ task, people, onSave, onDelete, onClose }) {
-  const enEdition = Boolean(task?.id);
+export function TaskSheet({ task, people, lists, onSave, onDelete, onClose }) {
+  const enEdition = Boolean(task.id);
 
-  const [title, setTitle] = useState(task?.title ?? '');
-  const [dueOn, setDueOn] = useState(task?.dueOn ?? null);
-  const [recurrence, setRecurrence] = useState(task?.recurrence ?? null);
-  const [assigneeId, setAssigneeId] = useState(task?.assigneeId ?? null);
-  const [note, setNote] = useState(task?.note ?? '');
+  const [title, setTitle] = useState(task.title ?? '');
+  const [dueOn, setDueOn] = useState(task.dueOn ?? null);
+  const [recurrence, setRecurrence] = useState(task.recurrence ?? null);
+  const [assigneeId, setAssigneeId] = useState(task.assigneeId ?? null);
+  const [note, setNote] = useState(task.note ?? '');
+  const [listId, setListId] = useState(task.listId ?? null);
+  const [flagged, setFlagged] = useState(task.flagged ?? false);
 
   const [enregistrement, setEnregistrement] = useState(false);
   const [erreur, setErreur] = useState(null);
@@ -67,6 +72,8 @@ export function TaskSheet({ task, people, onSave, onDelete, onClose }) {
         recurrence,
         assigneeId,
         note: note.trim() || null,
+        listId,
+        flagged,
       });
       onClose();
     } catch (apiError) {
@@ -107,6 +114,57 @@ export function TaskSheet({ task, people, onSave, onDelete, onClose }) {
             maxLength={160}
             className="min-h-12 w-full rounded-xl bg-surface px-4 ring-1 ring-sand-300 outline-none placeholder:text-sand-400 focus:ring-2 focus:ring-brand-600"
           />
+
+          <button
+            type="button"
+            onClick={() => setFlagged((v) => !v)}
+            aria-pressed={flagged}
+            className={[
+              'inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-medium ring-1 transition',
+              flagged
+                ? 'bg-amber-50 text-amber-800 ring-amber-200'
+                : 'bg-surface text-sand-600 ring-sand-300',
+            ].join(' ')}
+          >
+            <DrapeauIcon plein={flagged} className={`size-4 ${flagged ? 'text-amber-500' : ''}`} />
+            {T.feuille.importante}
+          </button>
+
+          {lists.length > 0 && (
+            <div>
+              <p className="mb-2 text-sm font-medium text-sand-700">{T.feuille.liste}</p>
+              <div className="flex flex-wrap gap-2">
+                {[...lists, { id: null, name: T.listes.aucune }].map((liste) => {
+                  const actif = listId === liste.id;
+                  const teinte = teinteListe(liste);
+                  return (
+                    <button
+                      key={liste.id ?? 'aucune'}
+                      type="button"
+                      onClick={() => setListId(liste.id)}
+                      aria-pressed={actif}
+                      className={[
+                        'inline-flex min-h-10 max-w-full items-center gap-2 rounded-full bg-surface px-3 text-sm font-medium transition',
+                        actif
+                          ? `ring-2 ${teinte.texte} ${teinte.anneau}`
+                          : 'text-sand-600 ring-1 ring-sand-300',
+                      ].join(' ')}
+                    >
+                      {liste.emoji ? (
+                        <span aria-hidden="true">{liste.emoji}</span>
+                      ) : (
+                        <span
+                          className={`size-2.5 shrink-0 rounded-full ${teinte.fond}`}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="truncate">{liste.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="rounded-xl bg-surface p-3 ring-1 ring-sand-200">
             <p className="text-sm font-medium text-sand-700">{T.feuille.aFairePour}</p>

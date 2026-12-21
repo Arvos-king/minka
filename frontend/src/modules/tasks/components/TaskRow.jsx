@@ -2,6 +2,8 @@ import { CheckIcon } from '../../../components/icons.jsx';
 import { couleurPersonne, nomPersonne } from '../../../lib/people.js';
 import { T as SOCLE } from '../../../textes.js';
 import { STYLES_ECHEANCE, libelleRythme, statutEcheance } from '../echeance.js';
+import { DrapeauIcon } from '../icones.jsx';
+import { teinteListe } from '../listes.js';
 import { T } from '../textes.js';
 
 /**
@@ -9,8 +11,11 @@ import { T } from '../textes.js';
  *
  * La case et l'intitulé forment une seule cible, large, pour cocher d'un
  * pouce ; le reste de la ligne ouvre le formulaire de modification.
+ *
+ * @param {object} [liste]          sa liste, quand la vue ne la dit pas déjà
+ * @param {boolean} [sansEcheance]  vrai si le titre de section donne la date
  */
-export function TaskRow({ task, people, onToggle, onEdit }) {
+export function TaskRow({ task, people, liste, sansEcheance = false, onToggle, onEdit }) {
   const echeance = statutEcheance(task.dueOn);
   const couleur = couleurPersonne(task.assigneeId);
   const rythme = libelleRythme(task.recurrence);
@@ -55,7 +60,7 @@ export function TaskRow({ task, people, onToggle, onEdit }) {
             {task.title}
           </span>
 
-          {!task.done && echeance.libelle && (
+          {!task.done && !sansEcheance && echeance.libelle && (
             <span
               className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${STYLES_ECHEANCE[echeance.niveau]}`}
             >
@@ -64,12 +69,24 @@ export function TaskRow({ task, people, onToggle, onEdit }) {
           )}
         </span>
 
-        <span className="mt-0.5 flex items-center gap-1.5 text-sm text-sand-500">
+        {task.note && !task.done && (
+          <span className="mt-0.5 line-clamp-2 text-sm break-words text-sand-500">{task.note}</span>
+        )}
+
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-sand-500">
           <span className={`size-2 rounded-full ${couleur.pastille}`} aria-hidden="true" />
           {nomPersonne(task.assigneeId, people, SOCLE.membres.toutLeMonde)}
           {rythme && task.recurrence && <span>· {rythme.toLowerCase()}</span>}
+          {liste && <span className={teinteListe(liste).texte}>· {liste.name}</span>}
         </span>
       </button>
+
+      {task.flagged && (
+        <span className="shrink-0 self-start pt-3.5 pr-3 text-amber-500">
+          <DrapeauIcon plein className="size-5" />
+          <span className="sr-only">{T.feuille.importante}</span>
+        </span>
+      )}
     </li>
   );
 }

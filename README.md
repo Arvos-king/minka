@@ -882,9 +882,25 @@ demander.
 
 ### Tâches — `/taches`
 
-Une liste unique, triée par échéance la plus proche, avec un filtre par
-personne en haut d'écran.
+L'accueil reprend l'idée de Rappels, sur iPhone : quatre vues d'ensemble, avec
+leur nombre de tâches, puis les listes du foyer. Le filtre par personne, en haut
+d'écran, vaut partout.
 
+| Vue | Ce qu'elle montre |
+| --- | --- |
+| Aujourd'hui | Ce qui tombe aujourd'hui **et ce qui est en retard** ; les tâches cochées dans la journée restent à portée |
+| Programmées | Tout ce qui a une date : jour par jour sur une semaine, puis par mois |
+| Toutes | Tout ce qui reste à faire, regroupé par liste |
+| Importantes | Les tâches qui portent un drapeau |
+
+- une **liste** a un nom, une couleur et un symbole facultatif. La supprimer ne
+  supprime pas ses tâches : elles passent dans « Sans liste », comme celles
+  d'avant les listes ;
+- une tâche ajoutée depuis une vue **s'y trouve** : datée du jour depuis
+  « Aujourd'hui », rangée dans la liste ouverte, marquée d'un drapeau depuis
+  « Importantes » ;
+- la vue est dans l'adresse (`/taches?vue=aujourdhui`, `/taches?liste=3`) : le
+  geste « retour » du téléphone ramène à l'accueil des tâches ;
 - une tâche peut avoir une **échéance** et un **rythme** (chaque jour, semaine,
   mois, année) ;
 - cocher une tâche récurrente ne la termine pas : elle **se replanifie** à
@@ -894,16 +910,20 @@ personne en haut d'écran.
   cochée avec trois semaines de retard repart sur la prochaine occurrence, pas
   sur une date déjà passée ;
 - les tâches faites basculent dans une section repliable, avec purge à
-  confirmation en deux temps ;
+  confirmation en deux temps, depuis une liste ou depuis « Toutes » : elle
+  n'efface que ce que l'écran montre, liste et personne comprises ;
 - ce qui est en retard est signalé en rouge.
 
 | Route | Effet |
 | --- | --- |
-| `GET /api/tasks/items?status=pending\|done\|all` | Tâches et compteurs |
+| `GET /api/tasks/items?status=pending\|done\|all` | Tâches, listes et compteurs |
 | `POST /api/tasks/items` | Création |
 | `PATCH /api/tasks/items/:id` | Modification — `done: true` replanifie une tâche récurrente et renvoie `rescheduled` |
-| `DELETE /api/tasks/items/completed` | Purge des tâches faites |
+| `DELETE /api/tasks/items/completed?listId=…&assigneeId=…` | Purge des tâches faites — `listId=none` vise celles sans liste, sans paramètre toutes |
 | `DELETE /api/tasks/items/:id` | Suppression |
+| `POST /api/tasks/lists` | Création d'une liste |
+| `PATCH /api/tasks/lists/:id` | Nom, couleur, symbole |
+| `DELETE /api/tasks/lists/:id` | Suppression — ses tâches restent, sans liste |
 
 Le calcul d'échéance repart toujours de la date d'origine plutôt que de la
 précédente valeur calculée. C'est ce qui évite la dérive d'une tâche mensuelle

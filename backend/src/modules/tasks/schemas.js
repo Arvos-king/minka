@@ -19,6 +19,7 @@ const recurrence = z
 
 const note = z.string().trim().max(500, T.schemas.noteTropLongue).nullable();
 const assigneeId = z.number().int().positive().nullable();
+const listId = z.number().int().positive().nullable();
 
 export const createTaskSchema = z
   .object({
@@ -27,6 +28,8 @@ export const createTaskSchema = z
     recurrence: recurrence.default(null),
     assigneeId: assigneeId.default(null),
     note: note.default(null),
+    listId: listId.default(null),
+    flagged: z.boolean().default(false),
   })
   /*
    * Une tâche qui revient a besoin d'un point de départ : sans échéance, on ne
@@ -46,6 +49,8 @@ export const updateTaskSchema = z
     recurrence: recurrence.optional(),
     assigneeId: assigneeId.optional(),
     note: note.optional(),
+    listId: listId.optional(),
+    flagged: z.boolean().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: SOCLE.erreurs.aucuneModification,
@@ -58,3 +63,37 @@ export const listQuerySchema = z.object({
 export const taskParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
+
+/**
+ * Ce que vise la purge. Sans paramètre, toutes les tâches faites.
+ *
+ * « none » désigne les tâches sans liste : une absence de paramètre voudrait
+ * dire « peu importe », et viderait bien plus que ce que l'écran montre.
+ */
+export const purgeQuerySchema = z.object({
+  listId: z.union([z.literal('none'), z.coerce.number().int().positive()]).optional(),
+  assigneeId: z.coerce.number().int().positive().optional(),
+});
+
+// --- Listes ------------------------------------------------------------------
+
+/** Teintes proposées : des noms que l'interface traduit en couleurs. */
+export const COULEURS = ['brand', 'sky', 'violet', 'peche', 'teal', 'amber'];
+
+const name = z.string().trim().min(1, T.schemas.nomRequis).max(40, T.schemas.nomTropLong);
+const color = z.enum(COULEURS, { message: T.schemas.couleurInconnue });
+// Seize unités : un emoji composé (famille, drapeau, teinte de peau) en compte
+// facilement une dizaine, alors qu'il ne fait qu'un signe à l'écran.
+const emoji = z.string().trim().min(1).max(16).nullable();
+
+export const createListSchema = z.object({
+  name,
+  color: color.default('brand'),
+  emoji: emoji.default(null),
+});
+
+export const updateListSchema = z
+  .object({ name: name.optional(), color: color.optional(), emoji: emoji.optional() })
+  .refine((value) => Object.keys(value).length > 0, {
+    message: SOCLE.erreurs.aucuneModification,
+  });

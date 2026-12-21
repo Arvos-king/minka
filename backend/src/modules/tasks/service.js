@@ -16,6 +16,8 @@ function toPublicTask(row) {
     assigneeId: row.assignee_id,
     note: row.note,
     completedAt: row.completed_at,
+    listId: row.list_id,
+    flagged: row.flagged === 1,
   };
 }
 
@@ -69,9 +71,9 @@ export function countTasks() {
 
 export function createTask(task, userId) {
   const result = stmt(`
-    INSERT INTO tasks (title, due_on, recurrence, assignee_id, note, created_by)
-    VALUES (:title, :dueOn, :recurrence, :assigneeId, :note, :createdBy)
-  `).run({ ...task, createdBy: userId });
+    INSERT INTO tasks (title, due_on, recurrence, assignee_id, note, list_id, flagged, created_by)
+    VALUES (:title, :dueOn, :recurrence, :assigneeId, :note, :listId, :flagged, :createdBy)
+  `).run({ ...task, flagged: task.flagged ? 1 : 0, createdBy: userId });
 
   return getTask(result.lastInsertRowid);
 }
@@ -82,6 +84,7 @@ const COLONNES = {
   recurrence: 'recurrence',
   assigneeId: 'assignee_id',
   note: 'note',
+  listId: 'list_id',
 };
 
 /**
@@ -101,6 +104,12 @@ export function updateTask(id, fields) {
       assignments.push(`${colonne} = ?`);
       values.push(fields[champ]);
     }
+  }
+
+  // À part : SQLite n'a pas de booléen, et le pilote refuse les nôtres.
+  if (fields.flagged !== undefined) {
+    assignments.push('flagged = ?');
+    values.push(fields.flagged ? 1 : 0);
   }
 
   let rescheduled = false;
@@ -131,6 +140,66 @@ export function deleteTask(id) {
   return stmt('DELETE FROM tasks WHERE id = ?').run(id).changes;
 }
 
-export function deleteCompleted() {
-  return stmt('DELETE FROM tasks WHERE done = 1').run().changes;
+/**
+ * Purge des tâches faites, restreinte à ce que l'écran montrait.
+ *
+ * @param {{ listId?: number|'none', assigneeId?: number }} [cible]
+ */
+export function deleteCompleted({ listId, assigneeId } = {}) {
+  const conditions = ['done = 1'];
+  const values = [];
+
+  if (listId === 'none') {
+    conditions.push('list_id IS NULL');
+  } else if (listId !== undefined) {
+    conditions.push('list_id = ?');
+    values.push(listId);
+  }
+  if (assigneeId !== undefined) {
+    conditions.push('assignee_id = ?');
+    values.push(assigneeId);
+  }
+
+  return stmt(`DELETE FROM tasks WHERE ${conditions.join(' AND ')}`).run(...values).changes;
+}
+
+// --- Listes ------------------------------------------------------------------
+
+function toPublicList(row) {
+  if (!row) return null;
+  return { id: row.id, name: row.name, color: row.color, emoji: row.emoji };
+}
+
+/** Dans l'ordre de création : une liste garde sa place d'un jour à l'autre. */
+export function listLists() {
+  return stmt('SELECT * FROM task_lists ORDER BY id').all().map(toPublicList);
+}
+
+export function getList(id) {
+  return toPublicList(stmt('SELECT * FROM task_lists WHERE id = ?').get(id));
+}
+
+export function createList(list, userId) {
+  const result = stmt(`
+    INSERT INTO task_lists (name, color, emoji, created_by)
+    VALUES (:name, :color, :emoji, :createdBy)
+  `).run({ ...list, createdBy: userId });
+
+  return getList(result.lastInsertRowid);
+}
+
+export function updateList(id, fields) {
+  const nouvelle = { ...getList(id), ...fields };
+  stmt('UPDATE task_lists SET name = ?, color = ?, emoji = ? WHERE id = ?').run(
+    nouvelle.name,
+    nouvelle.color,
+    nouvelle.emoji,
+    id,
+  );
+  return getList(id);
+}
+
+/** Ses tâches ne disparaissent pas : elles se retrouvent sans liste. */
+export function deleteList(id) {
+  return stmt('DELETE FROM task_lists WHERE id = ?').run(id).changes;
 }

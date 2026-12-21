@@ -66,7 +66,8 @@ describe('en anglais', () => {
 
   it('écrit la date le jour avant le mois', () => {
     // Anglais britannique : « 6 Sept », comme « 6 sept. ».
-    assert.match(statutEcheance(dans(20), 'en').libelle, /^\d+ \p{L}+$/u);
+    // L'année s'y ajoute quand les vingt jours enjambent le 31 décembre.
+    assert.match(statutEcheance(dans(20), 'en').libelle, /^\d+ \p{L}+( \d{4})?$/u);
   });
 
   it('nomme les rythmes', () => {

@@ -5,5 +5,13 @@ export const tasksApi = {
   create: (task) => api.post('/tasks/items', task),
   update: (id, fields) => api.patch(`/tasks/items/${id}`, fields),
   remove: (id) => api.delete(`/tasks/items/${id}`),
-  purgeCompleted: () => api.delete('/tasks/items/completed'),
+  /** @param {{ listId?: number|'none', assigneeId?: number }} cible */
+  purgeCompleted: (cible) => {
+    const requete = new URLSearchParams(cible).toString();
+    return api.delete(`/tasks/items/completed${requete ? `?${requete}` : ''}`);
+  },
+
+  createList: (list) => api.post('/tasks/lists', list),
+  updateList: (id, fields) => api.patch(`/tasks/lists/${id}`, fields),
+  removeList: (id) => api.delete(`/tasks/lists/${id}`),
 };
