@@ -2,8 +2,13 @@ import { Router } from 'express';
 
 import { AppError } from '../../middleware/errorHandler.js';
 import { validate } from '../../middleware/validate.js';
-import { createNote, deleteNote, getNote, listNotes, updateNote } from './service.js';
-import { createNoteSchema, noteParamsSchema, updateNoteSchema } from './schemas.js';
+import { checkLines, createNote, deleteNote, getNote, listNotes, updateNote } from './service.js';
+import {
+  checkLinesSchema,
+  createNoteSchema,
+  noteParamsSchema,
+  updateNoteSchema,
+} from './schemas.js';
 import { T } from './textes.js';
 
 export const router = Router();
@@ -32,6 +37,15 @@ router.patch(
     const { id } = req.valid.params;
     const { expectedVersion, ...fields } = req.valid.body;
 
+    /*
+     * Un corps envoyé vers une liste, sans dire qu'elle redevient un texte :
+     * c'est une interface d'avant les listes, restée ouverte sur un téléphone.
+     * Une liste n'ayant pas de corps, ce texte serait perdu en silence.
+     */
+    if (fields.body && fields.kind === undefined && getNote(id)?.kind === 'list') {
+      throw new AppError(400, 'NOTE_IS_LIST', T.devenueListe);
+    }
+
     const note = updateNote(id, fields, { userId: req.user.id, versionAttendue: expectedVersion });
     if (note) return res.json({ note });
 
@@ -46,6 +60,21 @@ router.patch(
      * choisir.
      */
     throw new AppError(409, 'NOTE_CONFLICT', T.conflit);
+  },
+);
+
+/** Cocher : sans version, chacun coche ses lignes sans gêner l'autre. */
+router.patch(
+  '/items/:id/checks',
+  validate({ params: noteParamsSchema, body: checkLinesSchema }),
+  (req, res) => {
+    const { id } = req.valid.params;
+    const { lineIds, checked } = req.valid.body;
+
+    const note = checkLines(id, lineIds, checked);
+    if (!note) throw noteNotFound();
+
+    res.json({ note });
   },
 );
 

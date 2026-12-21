@@ -4,7 +4,7 @@ import { PlusIcon } from '../../components/icons.jsx';
 import { T as SOCLE } from '../../textes.js';
 import { NoteCard } from './components/NoteCard.jsx';
 import { NoteEditor } from './components/NoteEditor.jsx';
-import { NotesIcon } from './NotesIcon.jsx';
+import { ListeIcon, NotesIcon } from './NotesIcon.jsx';
 import { T } from './textes.js';
 import { useNotes } from './useNotes.js';
 
@@ -20,7 +20,7 @@ export function NotesPage() {
     editionTerminee,
   } = useNotes();
 
-  // `{}` = note vierge, un objet = note existante, `null` = éditeur fermé.
+  // `{ kind }` = note vierge, un objet = note existante, `null` = éditeur fermé.
   const [edition, setEdition] = useState(null);
 
   const epinglees = notes.filter((note) => note.pinned);
@@ -29,7 +29,7 @@ export function NotesPage() {
   const proprietes = { onOuvrir: setEdition, onEpingler: epingler };
 
   return (
-    <div className="pb-24">
+    <div className="pb-40">
       {error && (
         <div role="alert" className="mb-4 flex items-start gap-3 rounded-xl bg-red-50 px-4 py-3">
           <p className="flex-1 text-sm text-danger">{error}</p>
@@ -79,10 +79,23 @@ export function NotesPage() {
         </>
       )}
 
+      {/* La liste a son propre bouton, plus discret : une valise ou un
+          pique-nique se commence en liste, sans passer par une note. */}
       <button
         type="button"
-        onClick={() => setEdition({})}
+        onClick={() => setEdition({ kind: 'list' })}
+        aria-label={T.nouvelleListe}
+        title={T.nouvelleListe}
+        className="bottom-onglets fixed right-5 z-20 mb-21 grid size-12 place-items-center rounded-full bg-surface-haute text-accent shadow-lg ring-1 ring-sand-200 transition-colors hover:bg-sand-50 active:bg-sand-100"
+      >
+        <ListeIcon className="size-6" />
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setEdition({ kind: 'text' })}
         aria-label={T.nouvelle}
+        title={T.nouvelle}
         className="bottom-onglets fixed right-4 z-20 mb-4 grid size-14 place-items-center rounded-full bg-brand-600 text-sur-marque shadow-lg transition-colors hover:bg-brand-700 active:bg-brand-800"
       >
         <PlusIcon className="size-7" />
@@ -90,7 +103,7 @@ export function NotesPage() {
 
       {edition && (
         <NoteEditor
-          note={edition.id ? edition : null}
+          note={edition}
           onEnregistree={noteEnregistree}
           onEpingler={(note) => epingler(notes.find((n) => n.id === note.id) ?? note)}
           onSupprimer={(id) => supprimer(notes.find((n) => n.id === id) ?? { id })}

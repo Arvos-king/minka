@@ -10,7 +10,7 @@ import { notesApi } from './api.js';
  * L'épinglage et la suppression passent par `useCollection`, comme partout
  * ailleurs. **La saisie du texte, elle, échappe à ce cycle** : l'éditeur
  * enregistre tout seul, par petites touches, et gère son propre conflit de
- * version. Il prévient ici quand une note a changé, pour que la liste derrière
+ * version (voir `useEdition`). Il prévient ici quand une note a changé, pour que la liste derrière
  * lui reste juste.
  */
 export function useNotes() {

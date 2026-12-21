@@ -25,7 +25,8 @@ export function titreAffiche(note) {
   const saisi = (note?.title ?? '').trim();
   if (saisi !== '') return tronquer(saisi, LONGUEUR_TITRE);
 
-  const deduit = premiereLigne(note?.body);
+  const deduit =
+    note?.kind === 'list' ? (note.lines[0]?.text ?? '') : premiereLigne(note?.body);
   return deduit === '' ? '' : tronquer(deduit, LONGUEUR_TITRE);
 }
 
@@ -49,7 +50,11 @@ export function extrait(note) {
 
 /** Une note sans titre saisi ni corps : elle existe, mais ne dit rien encore. */
 export function estVide(note) {
-  return (note?.title ?? '').trim() === '' && (note?.body ?? '').trim() === '';
+  return (
+    (note?.title ?? '').trim() === '' &&
+    (note?.body ?? '').trim() === '' &&
+    (note?.lines ?? []).length === 0
+  );
 }
 
 const FORMAT_DATE = { day: 'numeric', month: 'long' };

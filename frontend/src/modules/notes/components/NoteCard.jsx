@@ -1,6 +1,34 @@
 import { extrait, libelleModification, titreAffiche } from '../apercu.js';
+import { apercuListe } from '../liste.js';
 import { PinIcon } from '../NotesIcon.jsx';
 import { T } from '../textes.js';
+
+/**
+ * Les premières lignes à faire d'une liste. Les cases sont des dessins : la
+ * carte entière est un bouton, qui ouvre la note — c'est là qu'on coche.
+ */
+function ApercuListe({ note }) {
+  const { lignes, autres, cochees } = apercuListe(note.lines);
+  const reste = [autres > 0 && T.enPlus(autres), cochees > 0 && T.coches(cochees)].filter(Boolean);
+
+  return (
+    <span className="mt-1 block space-y-0.5 text-sm text-sand-600">
+      {lignes.map((ligne) => (
+        <span
+          key={ligne.id}
+          className={`flex items-center gap-2 ${ligne.level === 1 ? 'pl-5' : ''}`}
+        >
+          <span
+            className="size-3.5 shrink-0 rounded-sm border-[1.5px] border-sand-300"
+            aria-hidden="true"
+          />
+          <span className="truncate">{ligne.text}</span>
+        </span>
+      ))}
+      {reste.length > 0 && <span className="block text-xs text-sand-500">{reste.join(' · ')}</span>}
+    </span>
+  );
+}
 
 /**
  * Une note dans la liste.
@@ -11,6 +39,9 @@ import { T } from '../textes.js';
  */
 export function NoteCard({ note, onOuvrir, onEpingler }) {
   const titre = titreAffiche(note);
+  const listeRemplie = note.kind === 'list' && note.lines.length > 0;
+  // Une liste sans titre se passe d'en-tête : sa première ligne suit, avec sa case.
+  const sansEntete = listeRemplie && note.title === null;
   const apercu = extrait(note);
   const quand = libelleModification(note.updatedAt);
 
@@ -24,11 +55,15 @@ export function NoteCard({ note, onOuvrir, onEpingler }) {
       <button
         type="button"
         onClick={() => onOuvrir(note)}
-        className="min-h-14 flex-1 rounded-l-2xl px-4 py-3 text-left active:bg-sand-50"
+        className="min-h-14 min-w-0 flex-1 rounded-l-2xl px-4 py-3 text-left active:bg-sand-50"
       >
-        <span className="block font-medium text-sand-900">
-          {titre === '' ? <span className="text-sand-400">{T.sansTitre}</span> : titre}
-        </span>
+        {!sansEntete && (
+          <span className="block font-medium break-words text-sand-900">
+            {titre === '' ? <span className="text-sand-400">{T.sansTitre}</span> : titre}
+          </span>
+        )}
+
+        {listeRemplie && <ApercuListe note={note} />}
 
         {apercu !== '' && (
           <span className="mt-0.5 block truncate text-sm text-sand-500">{apercu}</span>

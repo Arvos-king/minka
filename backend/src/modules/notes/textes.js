@@ -4,20 +4,26 @@ export const TEXTES = {
   fr: {
     introuvable: "Cette note n'existe plus.",
     conflit: 'Cette note a été modifiée entre-temps.',
+    devenueListe: 'Cette note est maintenant une liste : recharge la page pour la modifier.',
 
     schemas: {
       titreTropLong: 'Le titre est trop long.',
       noteTropLongue: 'Cette note est trop longue.',
+      tropDeLignes: 'Cette liste a trop de lignes : 300 au plus.',
+      lignesEnDouble: 'Deux lignes portent le même identifiant.',
     },
   },
 
   en: {
     introuvable: 'This note no longer exists.',
     conflit: 'This note was changed in the meantime.',
+    devenueListe: 'This note is now a list: reload the page to edit it.',
 
     schemas: {
       titreTropLong: 'The title is too long.',
       noteTropLongue: 'This note is too long.',
+      tropDeLignes: 'This list has too many lines: 300 at most.',
+      lignesEnDouble: 'Two lines share the same identifier.',
     },
   },
 };

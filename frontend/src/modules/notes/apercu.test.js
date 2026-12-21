@@ -24,6 +24,12 @@ describe('titreAffiche', () => {
     assert.equal(titreAffiche(note({ title: '   ', body: '  \n ' })), '');
   });
 
+  it('prend la première ligne d’une liste sans titre', () => {
+    const lines = [{ id: 'a', text: 'Tente', checked: false, level: 0 }];
+    assert.equal(titreAffiche(note({ kind: 'list', lines })), 'Tente');
+    assert.equal(titreAffiche(note({ kind: 'list', lines: [] })), '');
+  });
+
   it('tronque un titre trop long', () => {
     const resultat = titreAffiche(note({ body: 'A'.repeat(200) }));
 
@@ -74,6 +80,7 @@ describe('estVide', () => {
   it('ne s’y trompe pas dès qu’il y a du contenu', () => {
     assert.equal(estVide(note({ title: 'Codes' })), false);
     assert.equal(estVide(note({ body: 'x' })), false);
+    assert.equal(estVide(note({ lines: [{ id: 'a', text: 'x' }] })), false);
   });
 });
 

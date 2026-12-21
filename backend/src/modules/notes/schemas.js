@@ -15,16 +15,50 @@ const body = z.string().max(20_000, T.schemas.noteTropLongue);
 
 const pinned = z.boolean();
 
+/** Une note est un texte ou une liste à cocher, jamais les deux. */
+const kind = z.enum(['text', 'list']);
+
+const lineId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
+
+/**
+ * Les lignes d'une liste, dans l'ordre.
+ *
+ * Bornées en nombre **et** en longueur totale, pour la même raison que le
+ * corps : rester sous le plafond de 100 ko avec un message clair. Pas de
+ * limite par ligne, en revanche — un texte transformé en liste peut porter un
+ * long paragraphe, qu'il serait absurde de refuser.
+ */
+const lines = z
+  .array(
+    z.object({
+      id: lineId,
+      text: z.string().trim().min(1),
+      checked: z.boolean().default(false),
+      level: z.union([z.literal(0), z.literal(1)]).default(0),
+    }),
+  )
+  .max(300, T.schemas.tropDeLignes)
+  .refine((liste) => liste.reduce((total, ligne) => total + ligne.text.length, 0) <= 20_000, {
+    message: T.schemas.noteTropLongue,
+  })
+  .refine((liste) => new Set(liste.map((ligne) => ligne.id)).size === liste.length, {
+    message: T.schemas.lignesEnDouble,
+  });
+
 export const createNoteSchema = z.object({
   title: title.default(null),
+  kind: kind.default('text'),
   body: body.default(''),
+  lines: lines.default([]),
   pinned: pinned.default(false),
 });
 
 export const updateNoteSchema = z
   .object({
     title: title.optional(),
+    kind: kind.optional(),
     body: body.optional(),
+    lines: lines.optional(),
     pinned: pinned.optional(),
     /**
      * Version que le client croit modifier.
@@ -40,6 +74,18 @@ export const updateNoteSchema = z
     (value) => Object.keys(value).some((cle) => cle !== 'expectedVersion'),
     { message: SOCLE.erreurs.aucuneModification },
   );
+
+/**
+ * Cocher ou décocher des lignes.
+ *
+ * L'interface nomme toutes les lignes concernées — un élément et ses
+ * sous-éléments, ou la liste entière pour « Tout décocher » : le serveur n'a
+ * pas à rejouer la règle, et refaire le même appel donne le même résultat.
+ */
+export const checkLinesSchema = z.object({
+  lineIds: z.array(lineId).min(1).max(300),
+  checked: z.boolean(),
+});
 
 export const noteParamsSchema = z.object({
   id: z.coerce.number().int().positive(),

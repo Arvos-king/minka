@@ -773,7 +773,28 @@ mesures, idées de cadeaux, consignes pour la nounou.
 - pas de bouton « Enregistrer » : le texte part tout seul après une pause dans
   la frappe, et un indicateur discret dit où en est l'envoi ;
 - une note épinglée reste en tête de liste ;
-- les autres suivent, de la plus récemment modifiée à la plus ancienne.
+- les autres suivent, de la plus récemment modifiée à la plus ancienne ;
+- une note est un **texte** ou une **liste à cocher**, et passe de l'un à
+  l'autre par le bouton de l'en-tête, sans perdre les coches.
+
+**Les listes** ont deux niveaux, éléments et sous-éléments.
+
+- *Entrée* ouvre la ligne suivante, *Retour arrière* en début de ligne la
+  remonte ou la rattache à celle du dessus ; coller plusieurs lignes en fait
+  autant d'éléments, puces et retraits compris ;
+- une ligne se range en la glissant par sa poignée, et se glisse **de côté**
+  pour changer de niveau. Un bouton le fait aussi sur la ligne en cours ; au
+  clavier, *Tab*, *Maj + Tab* et *Alt + flèches* ;
+- cocher un élément coche ses sous-éléments. L'inverse n'est pas vrai : tout
+  avoir coché dessous ne dit pas que l'élément est terminé ;
+- un élément terminé descend sous la liste, et revient à sa place si on le
+  décoche. Une ligne encore à faire n'y est jamais cachée ;
+- **Tout décocher** remet la liste à neuf : la même valise sert à chaque départ.
+
+Ce ne sont pas des tâches : ni date, ni personne, ni répétition. Une liste sert
+à *ne rien oublier* — valise, pique-nique, questions au pédiatre —, le module
+Tâches à *faire quelque chose à temps*. Une ligne qui réclame une échéance a sa
+place là-bas.
 
 | Route | Effet |
 | --- | --- |
@@ -781,13 +802,14 @@ mesures, idées de cadeaux, consignes pour la nounou.
 | `POST /api/notes/items` | Création |
 | `GET /api/notes/items/:id` | Une note — sert à retrouver la version courante après un conflit |
 | `PATCH /api/notes/items/:id` | Modification — voir ci-dessous |
+| `PATCH /api/notes/items/:id/checks` | Cocher ou décocher des lignes |
 | `DELETE /api/notes/items/:id` | Suppression |
 
 **Écrire à deux sur la même note.** C'est le seul endroit de l'application où
 l'on peut se marcher dessus : ailleurs, chacun coche sa ligne. Une note porte
 donc un numéro de `version`, que l'éditeur renvoie à chaque enregistrement. Si
 la note a bougé depuis, le serveur refuse d'écrire (`409`) et l'interface pose
-la question — garder son texte, ou reprendre celui de l'autre. Perdre trois
+la question — garder sa version, ou reprendre celle de l'autre. Perdre trois
 lignes sans le savoir serait pire que devoir choisir.
 
 Un numéro plutôt qu'un horodatage : `datetime('now')` a la seconde pour
@@ -799,6 +821,16 @@ inaperçu.
 geste ferait échouer la sauvegarde de celui qui écrit au même moment, et
 afficherait « modifiée à l'instant » sur une note qu'on vient seulement de
 ranger.
+
+**Cocher non plus.** Les lignes vivent dans leur propre table (`note_lines`), et
+une case part seule, sans version : chacun coche de son côté sans conflit. En
+retour, un enregistrement du texte ne touche pas aux cases des lignes déjà
+connues — celles que l'éditeur joint peuvent dater, et les reprendre
+décocherait ce que l'autre vient de cocher.
+
+**Un réseau médiocre.** Les envois passent un par un, un envoi perdu est retenté,
+et l'éditeur refuse de se fermer sur un texte qui n'est pas parti, sauf à le
+demander.
 
 ### Tâches — `/taches`
 
@@ -1594,6 +1626,8 @@ exactes les routes des modules, et `/recettes/12` retomberait sur l'accueil.
       rangement par rayon, import de recette et import de semaine en anglais ;
       monnaie du budget au choix ; guide de déploiement anglais
       ([README.en.md](README.en.md)).
+- [x] **Listes à cocher dans les notes** : deux niveaux, lignes à glisser,
+      passage du texte à la liste, et cases cochées à deux sans conflit.
 
 Pistes pour la suite : chaque nouveau module suit le mode d'emploi ci-dessus.
 Côté hors ligne, l'étape suivante serait la **file d'écriture** :

@@ -3,16 +3,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeftIcon, TrashIcon } from '../../../components/icons.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { T as SOCLE } from '../../../textes.js';
-import { notesApi } from '../api.js';
-import { PinIcon } from '../NotesIcon.jsx';
+import { lignesEnTexte, texteEnLignes } from '../liste.js';
+import { ListeIcon, PinIcon, TexteIcon } from '../NotesIcon.jsx';
 import { T } from '../textes.js';
-
-/** Délai d'inactivité avant enregistrement. Assez court pour rassurer, assez
- *  long pour ne pas envoyer une requête par lettre tapée. */
-const DELAI_SAUVEGARDE = 800;
+import { useEdition } from '../useEdition.js';
+import { ListeEditor } from './ListeEditor.jsx';
 
 /**
- * Édition d'une note, en plein écran.
+ * Édition d'une note, en plein écran — un texte, ou une liste à cocher.
  *
  * Pas de bouton « Enregistrer » : le texte part tout seul après une pause dans
  * la frappe, et un indicateur discret dit où en est l'envoi. C'est l'idiome du
@@ -22,84 +20,43 @@ const DELAI_SAUVEGARDE = 800;
  * modifié entre-temps, et l'éditeur pose alors la question plutôt que de
  * trancher : perdre trois lignes sans le savoir serait pire que de devoir
  * choisir.
+ *
+ * @param {object} p
+ * @param {object} p.note  une note, ou `{ kind }` pour une note neuve
  */
 export function NoteEditor({ note, onEnregistree, onEpingler, onSupprimer, onClose }) {
-  const [id, setId] = useState(note?.id ?? null);
-  const [version, setVersion] = useState(note?.version ?? null);
-  const [pinned, setPinned] = useState(note?.pinned ?? false);
+  const {
+    contenu,
+    id,
+    etat,
+    messageErreur,
+    modifier,
+    enregistrer,
+    reprendreLAutre,
+    garderLaMienne,
+  } = useEdition(note, onEnregistree);
+  const { title, body, lines } = contenu;
+  const enListe = contenu.kind === 'list';
 
-  const [title, setTitle] = useState(note?.title ?? '');
-  const [body, setBody] = useState(note?.body ?? '');
-
-  /** Ce que le serveur détient, pour savoir s'il y a quelque chose à envoyer. */
-  const [sauvegarde, setSauvegarde] = useState({
-    title: note?.title ?? null,
-    body: note?.body ?? '',
-  });
-
-  const [etat, setEtat] = useState('repos'); // repos | attente | envoi | enregistre | conflit | erreur
-  const [messageErreur, setMessageErreur] = useState(null);
+  const [pinned, setPinned] = useState(note.pinned ?? false);
   const [confirmationSuppression, setConfirmationSuppression] = useState(false);
 
   const champCorps = useRef(null);
   const champTitre = useRef(null);
 
   useEffect(() => {
-    // Une note vierge s'ouvre sur le titre ; une note existante sur son corps,
-    // qu'on vient presque toujours compléter.
-    (note?.id ? champCorps : champTitre).current?.focus();
-  }, [note?.id]);
-
-  const titrePropre = title.trim() === '' ? null : title.trim();
-  const aChange = titrePropre !== sauvegarde.title || body !== sauvegarde.body;
-
-  const enregistrer = useCallback(async () => {
-    if (!aChange) return;
-    // Une note jamais enregistrée et encore vide ne doit pas exister : ouvrir
-    // l'éditeur puis se raviser ne doit rien laisser derrière soi.
-    if (id === null && titrePropre === null && body.trim() === '') return;
-
-    setEtat('envoi');
-    setMessageErreur(null);
-
-    try {
-      const data =
-        id === null
-          ? await notesApi.create({ title: titrePropre, body })
-          : await notesApi.update(id, { title: titrePropre, body, expectedVersion: version });
-
-      setId(data.note.id);
-      setVersion(data.note.version);
-      setSauvegarde({ title: data.note.title, body: data.note.body });
-      setEtat('enregistre');
-      onEnregistree(data.note);
-    } catch (apiError) {
-      if (apiError.status === 409) {
-        setEtat('conflit');
-        return;
-      }
-      setEtat('erreur');
-      setMessageErreur(apiError.message);
-    }
-  }, [aChange, body, id, onEnregistree, titrePropre, version]);
-
-  // Sauvegarde différée : chaque frappe repousse l'échéance.
-  useEffect(() => {
-    if (!aChange) return undefined;
-    // Tant que le conflit n'est pas tranché, on n'insiste pas : ce serait
-    // réessayer d'écraser le texte de l'autre à chaque lettre.
-    if (etat === 'conflit') return undefined;
-
-    setEtat('attente');
-    const minuteur = setTimeout(enregistrer, DELAI_SAUVEGARDE);
-    return () => clearTimeout(minuteur);
-  }, [aChange, enregistrer, etat]);
+    // Une note vierge s'ouvre sur le titre ; un texte existant sur son corps,
+    // qu'on vient presque toujours compléter. Une liste existante, sur rien :
+    // on vient la cocher, et le clavier en cacherait la moitié.
+    if (!note.id) champTitre.current?.focus();
+    else if (note.kind === 'text') champCorps.current?.focus();
+  }, [note.id, note.kind]);
 
   const fermer = useCallback(async () => {
     // Ce qui n'est pas encore parti part maintenant : fermer ne doit jamais
-    // perdre les derniers mots tapés.
-    if (etat !== 'conflit') await enregistrer();
-    onClose();
+    // perdre les derniers mots tapés. S'ils ne passent pas, on reste — le
+    // bandeau d'erreur offre de partir quand même.
+    if (etat === 'conflit' || (await enregistrer())) onClose();
   }, [enregistrer, etat, onClose]);
 
   useEffect(() => {
@@ -110,29 +67,18 @@ export function NoteEditor({ note, onEnregistree, onEpingler, onSupprimer, onClo
     return () => window.removeEventListener('keydown', surTouche);
   }, [fermer]);
 
-  /** Abandonner ma version et reprendre celle enregistrée. */
-  async function reprendreLAutre() {
-    const { note: courante } = await notesApi.get(id);
-    setTitle(courante.title ?? '');
-    setBody(courante.body);
-    setVersion(courante.version);
-    setSauvegarde({ title: courante.title, body: courante.body });
-    setEtat('enregistre');
-    onEnregistree(courante);
-  }
-
-  /** Garder mon texte : on repart de la version courante, qu'on écrase. */
-  async function imposerMonTexte() {
-    const { note: courante } = await notesApi.get(id);
-    setVersion(courante.version);
-    setSauvegarde({ title: courante.title, body: courante.body });
-    // L'état quitte « conflit » : la sauvegarde différée reprend d'elle-même.
-    setEtat('repos');
-  }
-
   function basculerEpingle() {
     setPinned((precedent) => !precedent);
     onEpingler({ id, pinned });
+  }
+
+  /** Texte ou liste : le contenu passe de l'un à l'autre, cases comprises. */
+  function changerDeForme() {
+    modifier((c) =>
+      c.kind === 'list'
+        ? { ...c, kind: 'text', body: lignesEnTexte(c.lines) }
+        : { ...c, kind: 'list', lines: texteEnLignes(c.body) },
+    );
   }
 
   const INDICATEURS = {
@@ -158,6 +104,16 @@ export function NoteEditor({ note, onEnregistree, onEpingler, onSupprimer, onClo
             {INDICATEURS[etat] ?? ''}
           </p>
 
+          <button
+            type="button"
+            onClick={changerDeForme}
+            aria-label={enListe ? T.editeur.enTexte : T.editeur.enListe}
+            title={enListe ? T.editeur.enTexte : T.editeur.enListe}
+            className="grid size-11 place-items-center rounded-full transition-colors hover:bg-white/10 focus-visible:outline-white active:bg-white/20"
+          >
+            {enListe ? <TexteIcon className="size-5" /> : <ListeIcon className="size-5" />}
+          </button>
+
           {id !== null && (
             <button
               type="button"
@@ -179,39 +135,70 @@ export function NoteEditor({ note, onEnregistree, onEpingler, onSupprimer, onClo
             <Button size="sm" variant="secondary" onClick={reprendreLAutre}>
               {T.editeur.voirLeurVersion}
             </Button>
-            <Button size="sm" onClick={imposerMonTexte}>
-              {T.editeur.garderMonTexte}
+            <Button size="sm" onClick={garderLaMienne}>
+              {T.editeur.garderLaMienne}
             </Button>
           </div>
         </div>
       )}
 
       {etat === 'erreur' && messageErreur && (
-        <p role="alert" className="bg-red-50 px-4 py-2 text-center text-sm text-danger">
-          {messageErreur}
-        </p>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-center gap-x-3 bg-red-50 px-4 py-2 text-sm text-danger"
+        >
+          <p>{messageErreur}</p>
+          <button type="button" onClick={onClose} className="font-medium underline">
+            {T.editeur.fermerSansEnregistrer}
+          </button>
+        </div>
       )}
 
-      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col overflow-y-auto px-4 pt-4">
+      <div
+        data-defilement
+        className="mx-auto flex w-full max-w-2xl flex-1 flex-col overflow-y-auto px-4 pt-4"
+      >
         <input
           ref={champTitre}
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => {
+            const { value } = e.target;
+            modifier((c) => ({ ...c, title: value }));
+          }}
+          onKeyDown={(e) => {
+            // `isComposing` : Entrée valide alors un mot proposé par le clavier.
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            champCorps.current?.focus();
+          }}
           placeholder={T.editeur.titrePlaceholder}
           aria-label={T.editeur.titre}
           maxLength={120}
           className="w-full shrink-0 bg-transparent text-lg font-medium text-sand-900 outline-none placeholder:font-normal placeholder:text-sand-400"
         />
 
-        <textarea
-          ref={champCorps}
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          placeholder={T.editeur.corpsPlaceholder}
-          aria-label={T.editeur.corps}
-          maxLength={20000}
-          className="mt-3 min-h-64 w-full flex-1 resize-none bg-transparent leading-relaxed text-sand-800 outline-none placeholder:text-sand-400"
-        />
+        {enListe ? (
+          <ListeEditor
+            ref={champCorps}
+            lignes={lines}
+            onModifier={(changement, options) =>
+              modifier((c) => ({ ...c, lines: changement(c.lines) }), options)
+            }
+          />
+        ) : (
+          <textarea
+            ref={champCorps}
+            value={body}
+            onChange={(e) => {
+              const { value } = e.target;
+              modifier((c) => ({ ...c, body: value }));
+            }}
+            placeholder={T.editeur.corpsPlaceholder}
+            aria-label={T.editeur.corps}
+            maxLength={20000}
+            className="mt-3 min-h-64 w-full flex-1 resize-none bg-transparent leading-relaxed text-sand-800 outline-none placeholder:text-sand-400"
+          />
+        )}
 
         {id !== null && (
           <div className="pb-safe shrink-0 py-4">

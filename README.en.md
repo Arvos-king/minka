@@ -24,7 +24,7 @@ and the addresses of the pages (`/courses`, `/recettes`).
 | **Tasks** | One list sorted by due date, with a filter per person. A recurring task reschedules itself when ticked. |
 | **Budget** | Where the month's money goes: a total, categories with an optional monthly limit, and spending entered in three seconds. |
 | **Maintenance** | The house's upkeep plan, room by room — what needs descaling, replacing, checking — rescheduled from the day the job was done. |
-| **Notes** | What fits nowhere else: codes, measurements, gift ideas. Saved as you type; pinned notes stay on top. |
+| **Notes** | What fits nowhere else: codes, measurements, gift ideas. Saved as you type; pinned notes stay on top. A note can also be a checklist with two levels — a suitcase, a picnic — that you untick in one tap and use again. |
 
 Also: **household members** without an account — children, pets — to whom
 events and tasks can be assigned; a **dark mode** that follows the phone's
