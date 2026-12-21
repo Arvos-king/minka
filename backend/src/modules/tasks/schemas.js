@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
-import { isoDate } from '../../lib/schemas.js';
+import { isoDate, isoTime } from '../../lib/schemas.js';
 import { T as SOCLE } from '../../textes.js';
+import { serviceConnu } from './reglagesPush.js';
 import { T } from './textes.js';
 
 const title = z
@@ -42,6 +43,7 @@ export const createTaskSchema = z
   .object({
     title,
     dueOn: isoDate.nullable().default(null),
+    dueTime: isoTime.nullable().default(null),
     recurrence: recurrence.default(null),
     assigneeId: assigneeId.default(null),
     note: note.default(null),
@@ -64,6 +66,7 @@ export const updateTaskSchema = z
     title: title.optional(),
     done: z.boolean().optional(),
     dueOn: isoDate.nullable().optional(),
+    dueTime: isoTime.nullable().optional(),
     anchorOn: isoDate.nullable().optional(),
     recurrence: recurrence.optional(),
     assigneeId: assigneeId.optional(),
@@ -110,6 +113,25 @@ export const orderSchema = z.object({
   listId,
   ids: z.array(z.number().int().positive()).max(1000),
 });
+
+// --- Rappels -----------------------------------------------------------------
+
+/** Une clé de `n` octets, en base64 d'adresse : sinon le chiffrement échouerait. */
+const cle = (n) =>
+  z.string().refine((valeur) => Buffer.from(valeur, 'base64url').length === n, {
+    message: T.schemas.appareilInvalide,
+  });
+
+const endpoint = z.string().max(2000).refine(serviceConnu, { message: T.schemas.appareilInvalide });
+
+export const deviceSchema = z.object({
+  endpoint,
+  keys: z.object({ p256dh: cle(65), auth: cle(16) }),
+  // À l'activation seulement : l'appareil se réinscrit ensuite en silence.
+  welcome: z.boolean().default(false),
+});
+
+export const forgetDeviceSchema = z.object({ endpoint });
 
 // --- Listes ------------------------------------------------------------------
 

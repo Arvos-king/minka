@@ -4,7 +4,7 @@ import { CheckIcon, ChevronDownIcon, TrashIcon } from '../../../components/icons
 import { aujourdhui } from '../../../lib/dates.js';
 import { couleurPersonne, nomPersonne } from '../../../lib/people.js';
 import { T as SOCLE } from '../../../textes.js';
-import { STYLES_ECHEANCE, libelleRythme, statutEcheance } from '../echeance.js';
+import { STYLES_ECHEANCE, libelleRythme, statutTache } from '../echeance.js';
 import { DrapeauIcon, ReporterIcon } from '../icones.jsx';
 import { teinteListe } from '../listes.js';
 import { T } from '../textes.js';
@@ -40,7 +40,9 @@ export function TaskRow({
   const [deplie, setDeplie] = useState(false);
   const sousTaches = task.subtasks ?? [];
   const sousTachesFaites = sousTaches.filter((s) => s.done).length;
-  const echeance = statutEcheance(task.dueOn);
+  const echeance = statutTache(task);
+  // La section dit déjà le jour : il ne reste que l'heure à donner.
+  const quand = sansEcheance ? task.dueTime : echeance.libelle;
   const couleur = couleurPersonne(task.assigneeId);
   const rythme = libelleRythme(task.recurrence);
 
@@ -120,11 +122,11 @@ export function TaskRow({
                 {task.title}
               </span>
 
-              {!task.done && !sansEcheance && echeance.libelle && (
+              {!task.done && quand && (
                 <span
                   className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${STYLES_ECHEANCE[echeance.niveau]}`}
                 >
-                  {echeance.libelle}
+                  {quand}
                 </span>
               )}
             </span>

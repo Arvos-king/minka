@@ -97,6 +97,19 @@ describe('contenu', () => {
     assert.deepEqual(contenu(tasks, { type: 'toutes' }, JOUR).aFaire, [date, premier, second]);
   });
 
+  it('range un même jour par heure, celles sans heure ensuite', () => {
+    const sans = tache({ dueOn: JOUR });
+    const soir = tache({ dueOn: JOUR, dueTime: '18:30' });
+    const matin = tache({ dueOn: JOUR, dueTime: '08:00' });
+    const demain = tache({ dueOn: '2026-12-22', dueTime: '07:00' });
+    assert.deepEqual(contenu([demain, sans, soir, matin], { type: 'toutes' }, JOUR).aFaire, [
+      matin,
+      soir,
+      sans,
+      demain,
+    ]);
+  });
+
   it('met à la fin la tâche en cours d’envoi', () => {
     const ancienne = tache();
     const envoi = tache({ id: -5 });

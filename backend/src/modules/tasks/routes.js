@@ -5,8 +5,16 @@ import { AppError } from '../../middleware/errorHandler.js';
 import { validate } from '../../middleware/validate.js';
 import { T as SOCLE } from '../../textes.js';
 import {
+  enregistrerAppareil,
+  oublierAppareil,
+  reglages,
+  souhaiterLaBienvenue,
+} from './rappels.js';
+import {
   createListSchema,
   createTaskSchema,
+  deviceSchema,
+  forgetDeviceSchema,
   listQuerySchema,
   orderSchema,
   purgeQuerySchema,
@@ -134,6 +142,33 @@ router.patch(
     res.json({ task: getTask(id) });
   },
 );
+
+// --- Rappels -----------------------------------------------------------------
+
+/** `publicKey: null` = rappels éteints sur ce serveur. */
+router.get('/push', (req, res) => {
+  res.json({ publicKey: reglages.actif ? reglages.clePublique : null });
+});
+
+router.post('/push', validate({ body: deviceSchema }), async (req, res) => {
+  if (!reglages.actif) throw new AppError(503, 'PUSH_DISABLED', T.rappels.nonConfigures);
+
+  const { endpoint, keys, welcome } = req.valid.body;
+  enregistrerAppareil({ endpoint, keys }, req.user.id);
+
+  // Un essai tout de suite : une activation qui ne marche pas doit se voir le
+  // jour même, et non au premier rappel manqué.
+  if (welcome && (await souhaiterLaBienvenue({ endpoint, ...keys })) !== 'parti') {
+    oublierAppareil(endpoint);
+    throw new AppError(502, 'PUSH_FAILED', T.rappels.essaiRate);
+  }
+  res.status(201).json({ ok: true });
+});
+
+router.delete('/push', validate({ body: forgetDeviceSchema }), (req, res) => {
+  oublierAppareil(req.valid.body.endpoint);
+  res.json({ ok: true });
+});
 
 // --- Listes ------------------------------------------------------------------
 

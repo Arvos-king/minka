@@ -129,7 +129,7 @@ export function useTasks() {
   const addTask = useCallback(
     (task) =>
       ajouter(
-        { done: false, recurrence: null, note: null, completedAt: null, position: null, subtasks: [], ...task },
+        { done: false, dueTime: null, recurrence: null, note: null, completedAt: null, position: null, subtasks: [], ...task },
         async () => ({ element: (await tasksApi.create(task)).task }),
       ),
     [ajouter],

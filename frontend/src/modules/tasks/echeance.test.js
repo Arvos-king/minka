@@ -2,9 +2,26 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { aujourdhui, decalerJours } from '../../lib/dates.js';
-import { formaterDate, libelleRythme, statutEcheance } from './echeance.js';
+import { formaterDate, libelleRythme, statutEcheance, statutTache } from './echeance.js';
 
 const dans = (jours) => decalerJours(aujourdhui(), jours);
+
+describe('statutTache', () => {
+  const maintenant = new Date(2026, 11, 21, 12, 0);
+  const statut = (jours, dueTime) => statutTache({ dueOn: dans(jours), dueTime }, { maintenant });
+
+  it('ajoute l’heure à la date', () => {
+    assert.deepEqual(statut(0, '18:30'), { niveau: 'aujourdhui', libelle: "Aujourd'hui 18:30" });
+    assert.deepEqual(statut(1, '08:00'), { niveau: 'bientot', libelle: 'Demain 08:00' });
+    assert.deepEqual(statut(0, null), { niveau: 'aujourdhui', libelle: "Aujourd'hui" });
+  });
+
+  it('passe en retard une fois l’heure passée, mais pas à la minute dite', () => {
+    assert.equal(statut(0, '11:59').niveau, 'retard');
+    assert.equal(statut(0, '12:00').niveau, 'aujourdhui');
+    assert.equal(statut(-1, '18:30').libelle, 'Hier');
+  });
+});
 
 describe('statutEcheance', () => {
   it('reste muet sans échéance', () => {

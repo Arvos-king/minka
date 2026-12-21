@@ -53,6 +53,23 @@ export function statutEcheance(dueOn, langue = LANGUE) {
   return { niveau: 'plusTard', libelle: formaterDate(dueOn, langue) };
 }
 
+/** « HH:MM », à l'heure du téléphone. */
+const heureDe = (date) =>
+  `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
+/** L'échéance d'une tâche, heure comprise : celle de ce matin est en retard. */
+export function statutTache({ dueOn, dueTime }, { langue = LANGUE, maintenant = new Date() } = {}) {
+  const statut = statutEcheance(dueOn, langue);
+  // « En retard de 3 j » : à ce point, l'heure n'apprend plus rien.
+  if (!dueTime || statut.libelle === null || statut.niveau === 'retard') return statut;
+
+  const passee = statut.niveau === 'aujourdhui' && dueTime < heureDe(maintenant);
+  return {
+    niveau: passee ? 'retard' : statut.niveau,
+    libelle: `${statut.libelle} ${dueTime}`,
+  };
+}
+
 export const STYLES_ECHEANCE = {
   retard: 'bg-red-100 text-danger',
   aujourdhui: 'bg-orange-100 text-orange-800',

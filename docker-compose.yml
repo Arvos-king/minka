@@ -67,6 +67,10 @@ services:
       MCP_PERMISSION: ${MCP_PERMISSION:-}
       MCP_USERS: ${MCP_USERS:-}
       MCP_JWKS_URL: ${MCP_JWKS_URL:-}
+
+      # Rappels des tâches (voir .env.example). Vides : pas de notifications.
+      PUSH_PRIVATE_KEY: ${PUSH_PRIVATE_KEY:-}
+      PUSH_CONTACT: ${PUSH_CONTACT:-}
     volumes:
       # La base SQLite vit ici. Sur unRAID : /mnt/user/appdata/minka/data
       - ./data:/data

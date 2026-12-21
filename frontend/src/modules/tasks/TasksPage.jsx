@@ -12,6 +12,7 @@ import { ListSheet } from './components/ListSheet.jsx';
 import { TaskSheet } from './components/TaskSheet.jsx';
 import { VueTaches } from './components/VueTaches.jsx';
 import { T } from './textes.js';
+import { useRappels } from './useRappels.js';
 import { useTasks } from './useTasks.js';
 import { adresseVue, lireVue, valeursInitiales } from './vues.js';
 
@@ -38,6 +39,7 @@ export function TasksPage() {
     removeList,
   } = useTasks();
   const { people, addPerson, renamePerson, removePerson } = usePeople();
+  const rappels = useRappels();
 
   // La vue ouverte est dans l'adresse — voir `vues.js`. `null` = l'accueil.
   const [parametres] = useSearchParams();
@@ -135,6 +137,7 @@ export function TasksPage() {
         <AccueilTaches
           tasks={visibles}
           lists={lists}
+          rappels={rappels}
           onOuvrir={(choisie) => navigate(adresseVue(choisie))}
           onNouvelleListe={() => setReglageListe({})}
         />
@@ -193,6 +196,7 @@ export function TasksPage() {
           task={saisie}
           people={people}
           lists={lists}
+          rappels={rappels.etat}
           onSave={saveTask}
           onDelete={removeTask}
           onClose={() => setSaisie(null)}

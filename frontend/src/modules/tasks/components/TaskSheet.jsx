@@ -22,12 +22,14 @@ const RACCOURCIS_DATE = [
  *
  * @param {object} task  tâche à modifier ; sans `id`, une création, avec ce que
  *   la vue d'où elle part permet de préremplir
+ * @param {string|null} rappels  l'état des rappels ici — voir `useRappels.js`
  */
-export function TaskSheet({ task, people, lists, onSave, onDelete, onClose }) {
+export function TaskSheet({ task, people, lists, rappels, onSave, onDelete, onClose }) {
   const enEdition = Boolean(task.id);
 
   const [title, setTitle] = useState(task.title ?? '');
   const [dueOn, setDueOn] = useState(task.dueOn ?? null);
+  const [dueTime, setDueTime] = useState(task.dueTime ?? null);
   const [recurrence, setRecurrence] = useState(task.recurrence ?? null);
   const [assigneeId, setAssigneeId] = useState(task.assigneeId ?? null);
   const [note, setNote] = useState(task.note ?? '');
@@ -72,6 +74,7 @@ export function TaskSheet({ task, people, lists, onSave, onDelete, onClose }) {
         ...(enEdition ? { id: task.id } : {}),
         title: title.trim(),
         dueOn,
+        dueTime: dueOn ? dueTime : null,
         recurrence,
         assigneeId,
         note: note.trim() || null,
@@ -218,6 +221,36 @@ export function TaskSheet({ task, people, lists, onSave, onDelete, onClose }) {
                 className="rounded-full bg-sand-50 px-3 py-1 text-sm text-sand-600 ring-1 ring-sand-300 outline-none focus:ring-2 focus:ring-brand-600"
               />
             </div>
+
+            {dueOn && (
+              <div className="mt-3 flex items-center gap-3 border-t border-sand-100 pt-3">
+                <label htmlFor="heure-tache" className="text-sm font-medium text-sand-700">
+                  {T.feuille.heure}
+                </label>
+                <input
+                  id="heure-tache"
+                  type="time"
+                  value={dueTime ?? ''}
+                  onChange={(e) => setDueTime(e.target.value || null)}
+                  className="min-h-10 min-w-28 rounded-lg bg-sand-50 px-3 text-sand-800 ring-1 ring-sand-300 outline-none focus:ring-2 focus:ring-brand-600"
+                />
+                {/* L'iPhone n'offre pas toujours d'effacer une heure choisie. */}
+                {dueTime && (
+                  <button
+                    type="button"
+                    onClick={() => setDueTime(null)}
+                    className="min-h-10 text-sm font-medium text-accent"
+                  >
+                    {T.feuille.sansHeure}
+                  </button>
+                )}
+              </div>
+            )}
+            {dueOn && dueTime && rappels !== null && (
+              <p className="mt-2 text-xs text-sand-500">
+                {rappels === 'actif' ? T.feuille.rappelPrevu : T.feuille.rappelAilleurs}
+              </p>
+            )}
 
             <p className="mt-4 border-t border-sand-100 pt-3 text-sm font-medium text-sand-700">
               {T.feuille.seRepete}

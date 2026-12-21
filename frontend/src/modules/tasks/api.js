@@ -16,6 +16,11 @@ export const tasksApi = {
     return api.delete(`/tasks/items/completed${requete ? `?${requete}` : ''}`);
   },
 
+  /** Les rappels sur cet appareil. */
+  pushKey: () => api.get('/tasks/push'),
+  pushRegister: (device) => api.post('/tasks/push', device),
+  pushForget: (endpoint) => api.delete('/tasks/push', { body: { endpoint } }),
+
   createList: (list) => api.post('/tasks/lists', list),
   updateList: (id, fields) => api.patch(`/tasks/lists/${id}`, fields),
   removeList: (id) => api.delete(`/tasks/lists/${id}`),

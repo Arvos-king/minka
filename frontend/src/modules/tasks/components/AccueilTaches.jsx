@@ -4,6 +4,7 @@ import { AgendaIcon, DrapeauIcon, JourIcon, PlateauIcon } from '../icones.jsx';
 import { T } from '../textes.js';
 import { VUES, compter } from '../vues.js';
 import { PastilleListe } from './PastilleListe.jsx';
+import { RappelsAppareil } from './RappelsAppareil.jsx';
 
 const TUILES = {
   aujourdhui: { Icone: JourIcon, fond: 'bg-brand-600 text-sur-marque' },
@@ -12,8 +13,8 @@ const TUILES = {
   importantes: { Icone: DrapeauIcon, fond: 'bg-amber-500 text-white' },
 };
 
-/** L'accueil des tâches : quatre vues d'ensemble, puis les listes. */
-export function AccueilTaches({ tasks, lists, onOuvrir, onNouvelleListe }) {
+/** L'accueil des tâches : quatre vues d'ensemble, les listes, puis les rappels. */
+export function AccueilTaches({ tasks, lists, rappels, onOuvrir, onNouvelleListe }) {
   const jour = aujourdhui();
 
   // « Sans liste » ne se montre que s'il y a quelque chose dedans, fait ou non.
@@ -86,6 +87,8 @@ export function AccueilTaches({ tasks, lists, onOuvrir, onNouvelleListe }) {
           </button>
         </li>
       </ul>
+
+      <RappelsAppareil {...rappels} />
     </>
   );
 }

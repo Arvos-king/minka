@@ -4,6 +4,7 @@
 
 import { db, stmt } from '../../db/index.js';
 import { prochaineEcheance } from '../../lib/recurrence.js';
+import { moment } from './rappels.js';
 
 function toPublicTask(row, subtasks = []) {
   if (!row) return null;
@@ -12,6 +13,7 @@ function toPublicTask(row, subtasks = []) {
     title: row.title,
     done: row.done === 1,
     dueOn: row.due_on,
+    dueTime: row.due_time,
     recurrence: row.recurrence,
     assigneeId: row.assignee_id,
     note: row.note,
@@ -133,13 +135,31 @@ export function setSubtaskDone(taskId, subtaskId, done) {
   ).changes;
 }
 
+/**
+ * Une heure déjà passée quand on l'écrit n'est pas un rappel à envoyer : on
+ * vient de la taper, on le sait.
+ */
+function taireLePasse(id) {
+  stmt(`
+    UPDATE tasks SET reminded_for = due_on || 'T' || due_time
+    WHERE id = ? AND due_on || 'T' || due_time < ?
+  `).run(id, moment(new Date()));
+}
+
 // En transaction : une tâche sans ses sous-tâches serait à moitié enregistrée.
 export function createTask({ subtasks = [], ...task }, userId) {
   return db.transaction(() => {
     const result = stmt(`
-      INSERT INTO tasks (title, due_on, recurrence, assignee_id, note, list_id, flagged, created_by)
-      VALUES (:title, :dueOn, :recurrence, :assigneeId, :note, :listId, :flagged, :createdBy)
-    `).run({ ...task, flagged: task.flagged ? 1 : 0, createdBy: userId });
+      INSERT INTO tasks (title, due_on, due_time, recurrence, assignee_id, note, list_id, flagged, created_by)
+      VALUES (:title, :dueOn, :dueTime, :recurrence, :assigneeId, :note, :listId, :flagged, :createdBy)
+    `).run({
+      ...task,
+      // Une heure sans jour ne voudrait rien dire.
+      dueTime: task.dueOn ? task.dueTime : null,
+      flagged: task.flagged ? 1 : 0,
+      createdBy: userId,
+    });
+    taireLePasse(result.lastInsertRowid);
 
     enregistrerSousTaches(result.lastInsertRowid, subtasks);
     return getTask(result.lastInsertRowid);
@@ -149,6 +169,7 @@ export function createTask({ subtasks = [], ...task }, userId) {
 const COLONNES = {
   title: 'title',
   dueOn: 'due_on',
+  dueTime: 'due_time',
   anchorOn: 'anchor_on',
   recurrence: 'recurrence',
   assigneeId: 'assignee_id',
@@ -195,6 +216,7 @@ export function updateTask(id, changements) {
   if (fields.anchorOn === undefined && (change('dueOn') || change('recurrence'))) {
     fields.anchorOn = null;
   }
+  if (fields.dueOn === null) fields.dueTime = null;
 
   const assignments = [];
   const values = [];
@@ -244,6 +266,7 @@ export function updateTask(id, changements) {
     if (assignments.length > 0) {
       stmt(`UPDATE tasks SET ${assignments.join(', ')} WHERE id = ?`).run(...values, id);
     }
+    if (change('dueOn') || change('dueTime')) taireLePasse(id);
     if (fields.subtasks !== undefined) enregistrerSousTaches(id, fields.subtasks);
     // La tâche repart pour un tour : ses étapes aussi sont à refaire.
     if (rescheduled) stmt('UPDATE subtasks SET done = 0 WHERE task_id = ?').run(id);

@@ -82,7 +82,14 @@ export function retient(task, vue, jour = aujourdhui()) {
 const rangCreation = (task) => (task.id < 0 ? Number.MAX_SAFE_INTEGER : task.id);
 
 const parEcheance = (a, b) => {
-  if (a.dueOn === b.dueOn) return rangCreation(a) - rangCreation(b);
+  if (a.dueOn === b.dueOn) {
+    const [heureA, heureB] = [a.dueTime ?? null, b.dueTime ?? null];
+    if (heureA === heureB) return rangCreation(a) - rangCreation(b);
+    // Ce qui a une heure d'abord : le reste se case autour.
+    if (heureA === null) return 1;
+    if (heureB === null) return -1;
+    return heureA < heureB ? -1 : 1;
+  }
   if (!a.dueOn) return 1;
   if (!b.dueOn) return -1;
   return a.dueOn < b.dueOn ? -1 : 1;

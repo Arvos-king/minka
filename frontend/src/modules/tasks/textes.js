@@ -56,6 +56,22 @@ export const TEXTES = {
 
     sections: { retard: 'En retard' },
 
+    rappels: {
+      titre: 'Rappels',
+      activer: 'Activer',
+      desactiver: 'Désactiver',
+      echec: "Les rappels n'ont pas pu être activés sur cet appareil.",
+      etats: {
+        actif: 'Cet appareil te prévient à l’heure des tâches.',
+        inactif: 'Être prévenu ici à l’heure des tâches.',
+        bloque:
+          'Les notifications de Minka sont bloquées : à autoriser dans les réglages du téléphone.',
+        installer:
+          'Sur iPhone, ajoute d’abord Minka à l’écran d’accueil : Partager, puis « Sur l’écran d’accueil ».',
+        impossible: 'Ce navigateur ne peut pas recevoir de rappels à cette adresse.',
+      },
+    },
+
     sousTaches: {
       titre: 'Sous-tâches',
       placeholder: 'Une étape',
@@ -97,6 +113,11 @@ export const TEXTES = {
       intitule: 'Intitulé',
       aFairePour: 'À faire pour',
       echeancePrecise: 'Échéance précise',
+      heure: 'Heure',
+      sansHeure: 'Sans heure',
+      rappelPrevu: 'Un rappel arrivera à cette heure.',
+      rappelAilleurs:
+        "Les rappels ne sont pas activés sur cet appareil : cela se règle en bas de l'accueil des tâches.",
       seRepete: 'Se répète',
       explicationRythme:
         "Une fois cochée, la tâche reviendra à l'échéance suivante au lieu d'être terminée.",
@@ -181,6 +202,20 @@ export const TEXTES = {
 
     sections: { retard: 'Overdue' },
 
+    rappels: {
+      titre: 'Reminders',
+      activer: 'Turn on',
+      desactiver: 'Turn off',
+      echec: 'Reminders could not be turned on for this device.',
+      etats: {
+        actif: 'This device tells you when a task is due.',
+        inactif: 'Be told here when a task is due.',
+        bloque: 'Notifications from Minka are blocked: allow them in the phone settings.',
+        installer: 'On iPhone, add Minka to the Home Screen first: Share, then “Add to Home Screen”.',
+        impossible: 'This browser cannot receive reminders at this address.',
+      },
+    },
+
     sousTaches: {
       titre: 'Subtasks',
       placeholder: 'A step',
@@ -221,6 +256,11 @@ export const TEXTES = {
       intitule: 'Title',
       aFairePour: 'Due',
       echeancePrecise: 'Exact due date',
+      heure: 'Time',
+      sansHeure: 'No time',
+      rappelPrevu: 'A reminder will arrive at this time.',
+      rappelAilleurs:
+        'Reminders are off on this device: turn them on at the bottom of the tasks home screen.',
       seRepete: 'Repeats',
       explicationRythme:
         'Once checked off, the task comes back at its next due date instead of being finished.',

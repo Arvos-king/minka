@@ -918,6 +918,8 @@ d'écran, vaut partout.
   geste « retour » du téléphone ramène à l'accueil des tâches ;
 - une tâche peut avoir une **échéance** et un **rythme** (chaque jour, semaine,
   mois, année) ;
+- une échéance peut porter une **heure** : la tâche passe en retard une fois
+  l'heure passée, et un [rappel](#les-rappels) part sur les téléphones ;
 - cocher une tâche récurrente ne la termine pas : elle **se replanifie** à
   l'échéance suivante, et l'application l'annonce — sans ce message, on croirait
   qu'il ne s'est rien passé ;
@@ -939,14 +941,49 @@ d'écran, vaut partout.
 | `POST /api/tasks/items/:id/restore` | Annule la suppression |
 | `PUT /api/tasks/order` | Range une liste (`listId`, `ids`) — `ids` vide : tri par date |
 | `PATCH /api/tasks/items/:id/subtasks/:subtaskId` | Coche ou décoche une sous-tâche |
+| `GET /api/tasks/push` | Clé publique des rappels, `null` s'ils sont éteints |
+| `POST /api/tasks/push` | Inscrit un appareil — `welcome: true` lui envoie un essai |
+| `DELETE /api/tasks/push` | Oublie un appareil (`endpoint`) |
 | `POST /api/tasks/lists` | Création d'une liste |
 | `PATCH /api/tasks/lists/:id` | Nom, couleur, symbole |
 | `DELETE /api/tasks/lists/:id` | Suppression — ses tâches restent, sans liste |
 
 Le calcul d'échéance repart toujours de la date d'origine (`anchor_on`) plutôt
-que de la précédente valeur calculée. C'est ce qui évite la dérive d'une tâche mensuelle
-tombant le 31 : en enchaînant les additions, elle serait ramenée au 28 en
-passant par février, puis y resterait.
+que de la précédente valeur calculée. C'est ce qui évite la dérive d'une tâche
+mensuelle tombant le 31 : en enchaînant les additions, elle serait ramenée au 28
+en passant par février, puis y resterait.
+
+#### Les rappels
+
+Une notification sur le téléphone, même Minka fermée, à l'heure de la tâche. Une
+tâche sans heure n'en envoie pas.
+
+Mise en service, dans le `.env` du serveur, puis `docker compose up -d --build` :
+
+| Variable | Rôle |
+| --- | --- |
+| `PUSH_PRIVATE_KEY` | La clé qui signe les envois : `openssl rand -base64 32`. La changer oblige à réactiver les rappels sur chaque téléphone |
+| `PUSH_CONTACT` | L'adresse de Minka, `https://minka.<domaine>` : Apple et Google la demandent |
+
+Les deux vides, les rappels sont éteints ; une seule, et l'API refuse de
+démarrer. Ensuite, **sur chaque téléphone**, tout en bas de l'accueil des tâches,
+*Activer* : une notification d'essai arrive aussitôt. Il faut l'adresse en HTTPS,
+et sur iPhone que Minka soit ajoutée à l'écran d'accueil.
+
+- la notification va aux appareils de **la personne à qui revient la tâche**.
+  Pour « tout le monde », ou pour quelqu'un sans compte, à tous ;
+- le serveur regarde une fois par minute, à l'heure de son fuseau (`TZ`). Si
+  l'envoi échoue il réessaie, mais se tait passé **deux heures** : rallumé le
+  soir, il n'a pas à égrener la journée ;
+- chaque tâche retient le *moment* déjà rappelé (`reminded_for`) et non un
+  simple oui/non : la reporter la rend d'elle-même à rappeler ;
+- les envois passent par Apple, Google, Mozilla ou Microsoft, selon le
+  navigateur. Le contenu est **chiffré** pour l'appareil : ils voient qu'un
+  message part, pas ce qu'il dit. Le conteneur doit pouvoir joindre Internet ;
+- se déconnecter n'arrête pas les rappels sur l'appareil : *Désactiver* le fait.
+
+La réception vit dans `frontend/public/rappels-sw.js`, que le service worker
+importe. Elle ne se vérifie qu'avec la version compilée (`npm run preview`).
 
 ---
 
@@ -1143,7 +1180,8 @@ trois qui méritent l'attention :
 | `TRUST_PROXY` | `2` | Nombre de proxies devant l'API : Nginx Proxy Manager, puis le nginx de `minka-web`. |
 
 Les variables `MCP_*` du connecteur Claude sont décrites avec lui, dans
-[Mettre le connecteur en service](#mettre-le-connecteur-en-service) ;
+[Mettre le connecteur en service](#mettre-le-connecteur-en-service), les `PUSH_*`
+dans [Les rappels](#les-rappels) ;
 `MINKA_LANG` et `MINKA_CURRENCY` dans [Langue](#langue).
 
 Le modèle a un jumeau anglais, [`.env.example.en`](.env.example.en), débarrassé
@@ -1665,7 +1703,8 @@ exactes les routes des modules, et `/recettes/12` retomberait sur l'accueil.
 - [x] **Membres du foyer** remontés dans le socle, partagés par le calendrier
       et les tâches.
 - [x] **Module Tâches** : échéances, tâches récurrentes qui se replanifient,
-      filtre par personne.
+      filtre par personne ; listes, sous-tâches, gestes et rappels sur le
+      téléphone.
 - [x] **Sauvegarde automatique** : nocturne, avec rotation.
 - [x] **Tests** : logique de dates et contrat de module, avec `node --test`.
 - [x] **`useCollection`** : le cycle « liste partagée, actions optimistes »
