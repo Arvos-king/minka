@@ -15,6 +15,10 @@ export const notesApi = {
   /** Cocher ne demande pas de version : chacun coche ses lignes sans gêner l'autre. */
   checkLines: (id, lineIds, checked) =>
     api.patch(`/notes/items/${id}/checks`, { lineIds, checked }),
+
+  /** Par différences : l'étiquette que l'autre vient de poser n'est pas effacée. */
+  changeLabels: (id, changes) => api.patch(`/notes/items/${id}/labels`, changes),
+
   /** Met à la corbeille ; `removeForever` efface. */
   remove: (id) => api.delete(`/notes/items/${id}`),
 

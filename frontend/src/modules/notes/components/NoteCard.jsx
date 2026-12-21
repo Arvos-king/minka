@@ -78,6 +78,19 @@ export function NoteCard({ note, passages = [], onOuvrir, onEpingler }) {
           <span className="mt-0.5 block truncate text-sm text-sand-500">{apercu}</span>
         )}
 
+        {note.labels.length > 0 && (
+          <span className="mt-1.5 flex flex-wrap gap-1">
+            {note.labels.map((etiquette) => (
+              <span
+                key={etiquette}
+                className="rounded-full bg-brand-100 px-2 py-0.5 text-xs text-accent"
+              >
+                {etiquette}
+              </span>
+            ))}
+          </span>
+        )}
+
         <span className="mt-1 block text-xs text-sand-400">
           {note.private && (
             <CadenasIcon

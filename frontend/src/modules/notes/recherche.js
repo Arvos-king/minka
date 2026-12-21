@@ -28,7 +28,7 @@ const lignesDe = (note) =>
  * différentes.
  *
  * @returns {Array<{ note: object, passages: string[] }>}
- *   `passages` dit pourquoi la note est là ; vide quand son titre suffit.
+ *   `passages` dit pourquoi la note est là ; vide quand titre et étiquettes suffisent.
  */
 export function chercherNotes(notes, terme) {
   const mots = normaliser(terme).split(/\s+/).filter(Boolean);
@@ -36,13 +36,14 @@ export function chercherNotes(notes, terme) {
 
   const resultats = [];
   for (const note of notes) {
-    const titre = normaliser(note.title);
+    // Le titre et les étiquettes se lisent sur la carte, pas les lignes.
+    const visible = normaliser([note.title ?? '', ...note.labels].join('\n'));
     const lignes = lignesDe(note);
-    const tout = normaliser([note.title ?? '', ...lignes].join('\n'));
+    const tout = normaliser([visible, ...lignes].join('\n'));
     if (!mots.every((mot) => tout.includes(mot))) continue;
 
-    // Seuls les mots absents du titre demandent une explication.
-    const aMontrer = mots.filter((mot) => !titre.includes(mot));
+    // Seuls les mots qu'on n'y voit pas demandent une explication.
+    const aMontrer = mots.filter((mot) => !visible.includes(mot));
     resultats.push({
       note,
       passages: lignes

@@ -12,6 +12,8 @@ export const TEXTES = {
       noteTropLongue: 'Cette note est trop longue.',
       tropDeLignes: 'Cette liste a trop de lignes : 300 au plus.',
       lignesEnDouble: 'Deux lignes portent le même identifiant.',
+      etiquetteTropLongue: 'Une étiquette fait 30 caractères au plus.',
+      tropDEtiquettes: 'Trop d’étiquettes : 20 au plus.',
     },
   },
 
@@ -26,6 +28,8 @@ export const TEXTES = {
       noteTropLongue: 'This note is too long.',
       tropDeLignes: 'This list has too many lines: 300 at most.',
       lignesEnDouble: 'Two lines share the same identifier.',
+      etiquetteTropLongue: 'A label has 30 characters at most.',
+      tropDEtiquettes: 'Too many labels: 20 at most.',
     },
   },
 };

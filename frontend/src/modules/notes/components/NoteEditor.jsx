@@ -8,6 +8,7 @@ import { lignesEnTexte, texteEnLignes } from '../liste.js';
 import { CadenasIcon, EnvoyerIcon, ListeIcon, PinIcon, TexteIcon } from '../NotesIcon.jsx';
 import { T } from '../textes.js';
 import { useEdition } from '../useEdition.js';
+import { Etiquettes } from './Etiquettes.jsx';
 import { Liens } from './Liens.jsx';
 import { ListeEditor } from './ListeEditor.jsx';
 
@@ -24,9 +25,17 @@ import { ListeEditor } from './ListeEditor.jsx';
  * choisir.
  *
  * @param {object} p
- * @param {object} p.note  une note, ou `{ kind }` pour une note neuve
+ * @param {object} p.note  une note, ou `{ kind, labels }` pour une note neuve
+ * @param {string[]} p.etiquettesConnues  celles déjà en usage, à proposer
  */
-export function NoteEditor({ note, onEnregistree, onEpingler, onSupprimer, onClose }) {
+export function NoteEditor({
+  note,
+  etiquettesConnues,
+  onEnregistree,
+  onEpingler,
+  onSupprimer,
+  onClose,
+}) {
   const {
     contenu,
     id,
@@ -248,6 +257,14 @@ export function NoteEditor({ note, onEnregistree, onEpingler, onSupprimer, onClo
         )}
 
         <Liens contenu={contenu} />
+
+        <Etiquettes
+          etiquettes={contenu.labels}
+          connues={etiquettesConnues}
+          onModifier={(changement) =>
+            modifier((c) => ({ ...c, labels: changement(c.labels) }), { aussitot: true })
+          }
+        />
 
         {id !== null && (
           <div className="pb-safe flex shrink-0 flex-wrap items-center gap-2 py-4">

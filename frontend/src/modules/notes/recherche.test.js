@@ -3,10 +3,11 @@ import { describe, it } from 'node:test';
 
 import { chercherNotes } from './recherche.js';
 
-const CODES = { kind: 'text', title: 'Codes', body: 'Wifi : 1234\nPortail de mamie : 5678', lines: [] };
+const CODES = { kind: 'text', title: 'Codes', body: 'Wifi : 1234\nPortail de mamie : 5678', lines: [], labels: ['Maison'] };
 const COURSE = {
   kind: 'list',
   title: null,
+  labels: [],
   body: '',
   lines: [
     { id: 'a', text: 'Œufs', checked: true, level: 0 },
@@ -34,6 +35,11 @@ describe('chercherNotes', () => {
   it('montre les lignes qui expliquent le résultat', () => {
     assert.deepEqual(trouve('codes mamie')[0].passages, ['Portail de mamie : 5678']);
     assert.deepEqual(trouve('solaire')[0].passages, ['Crème solaire']);
+  });
+
+  it('cherche aussi dans les étiquettes', () => {
+    assert.deepEqual(trouve('maison'), [{ note: CODES, passages: [] }]);
+    assert.deepEqual(trouve('maison wifi')[0].passages, ['Wifi : 1234']);
   });
 
   it('se tait quand le titre suffit', () => {

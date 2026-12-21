@@ -20,7 +20,7 @@ function toPublicLine(row) {
   return { id: row.id, text: row.text, checked: row.checked === 1, level: row.level };
 }
 
-function toPublicNote(row, lines, userId) {
+function toPublicNote(row, lines, labels, userId) {
   if (!row) return null;
   return {
     id: row.id,
@@ -28,6 +28,7 @@ function toPublicNote(row, lines, userId) {
     kind: row.kind,
     body: row.body,
     lines: lines.map(toPublicLine),
+    labels: labels.map((l) => l.label),
     pinned: row.pinned === 1,
     private: row.private === 1,
     mine: row.created_by === userId,
@@ -56,18 +57,26 @@ const SELECTION = `
   LEFT JOIN users u ON u.id = n.updated_by
 `;
 
-function lister(condition, ordre, userId) {
-  // Toutes les lignes d'un coup, réparties ensuite : une requête par note en
-  // ferait autant que de notes à chaque ouverture de l'écran.
-  const parNote = new Map();
-  for (const ligne of stmt('SELECT * FROM note_lines ORDER BY note_id, position').all()) {
-    if (!parNote.has(ligne.note_id)) parNote.set(ligne.note_id, []);
-    parNote.get(ligne.note_id).push(ligne);
+function parNote(rangees) {
+  const groupes = new Map();
+  for (const rangee of rangees) {
+    if (!groupes.has(rangee.note_id)) groupes.set(rangee.note_id, []);
+    groupes.get(rangee.note_id).push(rangee);
   }
+  return groupes;
+}
+
+function lister(condition, ordre, userId) {
+  // Lignes et étiquettes d'un coup, réparties ensuite : une requête par note en
+  // ferait autant que de notes à chaque ouverture de l'écran.
+  const lignes = parNote(stmt('SELECT * FROM note_lines ORDER BY note_id, position').all());
+  const etiquettes = parNote(stmt('SELECT * FROM note_labels ORDER BY note_id, label').all());
 
   return stmt(`${SELECTION} WHERE ${condition} ORDER BY ${ordre}`)
     .all({ userId })
-    .map((row) => toPublicNote(row, parNote.get(row.id) ?? [], userId));
+    .map((row) =>
+      toPublicNote(row, lignes.get(row.id) ?? [], etiquettes.get(row.id) ?? [], userId),
+    );
 }
 
 /**
@@ -85,6 +94,7 @@ export function getNote(id, userId) {
   return toPublicNote(
     stmt(`${SELECTION} WHERE n.id = :id AND ${VISIBLE}`).get({ id, userId }),
     stmt('SELECT * FROM note_lines WHERE note_id = ? ORDER BY position').all(id),
+    stmt('SELECT * FROM note_labels WHERE note_id = ? ORDER BY label').all(id),
     userId,
   );
 }
@@ -121,8 +131,15 @@ function ecrireLignes(noteId, lines) {
   });
 }
 
+/** `OR IGNORE` : l'autre a pu poser la même au même moment. */
+function poserEtiquettes(noteId, labels) {
+  for (const label of labels) {
+    stmt('INSERT OR IGNORE INTO note_labels (note_id, label) VALUES (?, ?)').run(noteId, label);
+  }
+}
+
 export function createNote(note, userId) {
-  const { title, kind, body, lines, pinned } = note;
+  const { title, kind, body, lines, labels, pinned } = note;
   const enListe = kind === 'list';
 
   const id = db.transaction(() => {
@@ -139,6 +156,7 @@ export function createNote(note, userId) {
     });
 
     if (enListe) ecrireLignes(lastInsertRowid, lines);
+    poserEtiquettes(lastInsertRowid, labels);
     return lastInsertRowid;
   })();
 
@@ -246,6 +264,28 @@ export function checkLines(id, lineIds, checked, userId) {
         lineId,
       );
     }
+  })();
+
+  return getNote(id, userId);
+}
+
+/**
+ * Pose et retire des étiquettes.
+ *
+ * Par différences, et non en remplaçant tout : chacun peut ranger la note de
+ * son côté sans effacer l'étiquette que l'autre vient d'y mettre. Ni version,
+ * ni horodatage — ranger n'est pas réécrire.
+ *
+ * @returns {object|null} la note à jour, `null` si elle n'existe plus.
+ */
+export function changeLabels(id, { add, remove }, userId) {
+  if (!getNote(id, userId)) return null;
+
+  db.transaction(() => {
+    for (const label of remove) {
+      stmt('DELETE FROM note_labels WHERE note_id = ? AND label = ?').run(id, label);
+    }
+    poserEtiquettes(id, add);
   })();
 
   return getNote(id, userId);

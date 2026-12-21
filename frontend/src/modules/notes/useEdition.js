@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useRefreshOnFocus } from '../../lib/useRefreshOnFocus.js';
 import { notesApi } from './api.js';
+import { ecart, fusionnerEtiquettes } from './etiquettes.js';
 import {
   casesAEnvoyer,
   fusionnerCases,
@@ -20,6 +21,7 @@ const DELAI_REPRISE = 5000;
 const enContenu = (note) => ({
   title: note.title ?? '',
   private: note.private ?? false,
+  labels: note.labels ?? [],
   kind: note.kind ?? 'text',
   body: note.body ?? '',
   lines: note.lines?.length > 0 ? note.lines : [nouvelleLigne()],
@@ -38,6 +40,11 @@ const memeTexte = (a, b) =>
   a.kind === b.kind &&
   a.body === b.body &&
   memeStructure(a.lines, b.lines);
+
+const memesEtiquettes = (a, b) => {
+  const { add, remove } = ecart(a, b);
+  return add.length + remove.length === 0;
+};
 
 const sansContenu = (envoi) =>
   envoi.title === null && envoi.body.trim() === '' && envoi.lines.length === 0;
@@ -101,7 +108,7 @@ export function useEdition(note, onEnregistree) {
       while (!conflit.current) {
         const connue = serveur.current;
         const envoi = enEnvoi(local.current);
-        const { private: privee } = local.current;
+        const { private: privee, labels } = local.current;
 
         // Avant le texte : ce qu'on tape après avoir fermé le cadenas ne doit
         // pas passer, même un instant, sous les yeux de l'autre.
@@ -109,6 +116,16 @@ export function useEdition(note, onEnregistree) {
           annoncer();
           const { note: recue } = await notesApi.update(connue.id, { private: privee });
           retenir(recue, { ...connue, private: privee });
+          continue;
+        }
+
+        if (connue !== null && !memesEtiquettes(labels, connue.labels)) {
+          annoncer();
+          const { note: recue } = await notesApi.changeLabels(
+            connue.id,
+            ecart(labels, connue.labels),
+          );
+          retenir(recue, { ...connue, labels });
           continue;
         }
 
@@ -120,13 +137,15 @@ export function useEdition(note, onEnregistree) {
           try {
             const { note: recue } =
               connue === null
-                ? await notesApi.create({ ...envoi, private: privee })
+                ? await notesApi.create({ ...envoi, private: privee, labels })
                 : await notesApi.update(connue.id, { ...envoi, expectedVersion: connue.version });
 
-            // Les cases des lignes déjà connues ne sont pas parties avec le texte.
+            // Les cases des lignes déjà connues ne sont pas parties avec le texte ;
+            // une étiquette posée par l'autre, on ne l'a pas encore vue.
             const cases = new Map((connue?.lines ?? []).map((l) => [l.id, l.checked]));
             retenir(recue, {
               ...recue,
+              labels: connue?.labels ?? labels,
               lines: envoi.lines.map((l) => ({ ...l, checked: cases.get(l.id) ?? l.checked })),
             });
           } catch (erreur) {
@@ -139,6 +158,7 @@ export function useEdition(note, onEnregistree) {
               const cases = new Map(connue.lines.map((l) => [l.id, l.checked]));
               retenir(courante, {
                 ...courante,
+                labels: connue.labels,
                 lines: courante.lines.map((l) => ({ ...l, checked: cases.get(l.id) ?? l.checked })),
               });
             } else {
@@ -209,8 +229,9 @@ export function useEdition(note, onEnregistree) {
   /**
    * @param {(contenu: object) => object} changement
    * @param {object} [options]
-   * @param {boolean} [options.aussitot]  pour une case ou le cadenas : on touche
-   *   puis on range le téléphone, il n'y a pas de fin de frappe à attendre.
+   * @param {boolean} [options.aussitot]  pour une case, une étiquette ou le
+   *   cadenas : on touche puis on range le téléphone, il n'y a pas de fin de
+   *   frappe à attendre.
    */
   const modifier = useCallback(
     (changement, { aussitot = false } = {}) => {
@@ -249,6 +270,7 @@ export function useEdition(note, onEnregistree) {
     const inchangee =
       memeTexte(courante, serveur.current) &&
       courante.private === serveur.current.private &&
+      memesEtiquettes(courante.labels, serveur.current.labels) &&
       cochees.length + decochees.length === 0;
 
     retenir(courante);
@@ -291,9 +313,10 @@ export function useEdition(note, onEnregistree) {
     /** Garder la mienne : on repart de la version courante, qu'on écrase. */
     garderLaMienne: () =>
       trancher((courante) => {
-        const { lines, ...reste } = local.current;
+        const { lines, labels, ...reste } = local.current;
         remplacer({
           ...reste,
+          labels: fusionnerEtiquettes(labels, serveur.current.labels, courante.labels),
           lines: fusionnerCases(lines, serveur.current.lines, courante.lines),
         });
         serveur.current = courante;

@@ -49,6 +49,15 @@ export const TEXTES = {
 
     liens: { titre: 'Liens et numéros de la note' },
 
+    etiquettes: {
+      titre: 'Étiquettes',
+      ajouter: 'Étiquette',
+      exemple: 'maison, vacances…',
+      retirer: (nom) => `Retirer l’étiquette ${nom}`,
+      connues: 'Étiquettes déjà utilisées',
+      filtrer: 'Filtrer par étiquette',
+    },
+
     corbeille: {
       titre: 'Corbeille',
       fermer: 'Fermer la corbeille',
@@ -134,6 +143,15 @@ export const TEXTES = {
     },
 
     liens: { titre: 'Links and numbers in the note' },
+
+    etiquettes: {
+      titre: 'Labels',
+      ajouter: 'Label',
+      exemple: 'home, holidays…',
+      retirer: (nom) => `Remove the label ${nom}`,
+      connues: 'Labels already in use',
+      filtrer: 'Filter by label',
+    },
 
     corbeille: {
       titre: 'Bin',

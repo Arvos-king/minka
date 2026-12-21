@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { AppError } from '../../middleware/errorHandler.js';
 import { validate } from '../../middleware/validate.js';
 import {
+  changeLabels,
   checkLines,
   createNote,
   deleteForever,
@@ -15,6 +16,7 @@ import {
   updateNote,
 } from './service.js';
 import {
+  changeLabelsSchema,
   checkLinesSchema,
   createNoteSchema,
   noteParamsSchema,
@@ -91,6 +93,18 @@ router.patch(
     const { lineIds, checked } = req.valid.body;
 
     const note = checkLines(id, lineIds, checked, req.user.id);
+    if (!note) throw noteNotFound();
+
+    res.json({ note });
+  },
+);
+
+/** Étiqueter : sans version non plus, et par différences. */
+router.patch(
+  '/items/:id/labels',
+  validate({ params: noteParamsSchema, body: changeLabelsSchema }),
+  (req, res) => {
+    const note = changeLabels(req.valid.params.id, req.valid.body, req.user.id);
     if (!note) throw noteNotFound();
 
     res.json({ note });

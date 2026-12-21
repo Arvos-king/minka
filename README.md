@@ -814,6 +814,16 @@ sans quoi chacun pourrait retirer à l'autre une note qu'il a écrite.
 C'est de la discrétion entre comptes, pas du chiffrement : qui administre le
 serveur peut lire la base et ses sauvegardes.
 
+**Les étiquettes.** Du texte libre, comme dans les recettes : ni nomenclature,
+ni écran de gestion. Une étiquette existe tant qu'une note la porte, et garde
+l'orthographe déjà en usage — « sante » devient « Santé ». Une rangée de filtres
+paraît en haut de la liste dès la première, se combine avec la recherche, et une
+note créée sous un filtre en reçoit l'étiquette. L'alignement se fait dans le
+navigateur : le serveur, en corrigeant une saisie, trahirait le nom d'une
+étiquette posée sur une note privée de l'autre.
+
+Des étiquettes plutôt que des couleurs, dont il faudrait retenir le sens.
+
 **Les liens et les numéros.** Téléphones, courriels et sites sont relevés dans
 la note et proposés en boutons sous le texte, avec ce qui les accompagne sur
 leur ligne (« Nounou »). Un champ de saisie
@@ -833,6 +843,7 @@ Minka, ni accès ouvert.
 | `GET /api/notes/items/:id` | Une note — sert à retrouver la version courante après un conflit |
 | `PATCH /api/notes/items/:id` | Modification — voir ci-dessous |
 | `PATCH /api/notes/items/:id/checks` | Cocher ou décocher des lignes |
+| `PATCH /api/notes/items/:id/labels` | Poser ou retirer des étiquettes : `{ add, remove }` |
 | `DELETE /api/notes/items/:id` | Mise à la corbeille |
 | `GET /api/notes/trash` | La corbeille, la dernière supprimée d'abord |
 | `POST /api/notes/trash/:id/restore` | Restaurer |
@@ -861,6 +872,9 @@ une case part seule, sans version : chacun coche de son côté sans conflit. En
 retour, un enregistrement du texte ne touche pas aux cases des lignes déjà
 connues — celles que l'éditeur joint peuvent dater, et les reprendre
 décocherait ce que l'autre vient de cocher.
+
+**Étiqueter non plus.** Seules partent les différences : l'étiquette que l'autre
+vient de poser n'est pas effacée par la mienne.
 
 **Un réseau médiocre.** Les envois passent un par un, un envoi perdu est retenté,
 et l'éditeur refuse de se fermer sur un texte qui n'est pas parti, sauf à le
@@ -1671,6 +1685,7 @@ exactes les routes des modules, et `/recettes/12` retomberait sur l'accueil.
       secret.
 - [x] **Notes : envoi et liens** : partager une note vers une autre
       application, appeler ou ouvrir ce qu'elle contient d'un tap.
+- [x] **Notes : étiquettes** : ranger en texte libre, filtrer d'un tap.
 
 Pistes pour la suite : chaque nouveau module suit le mode d'emploi ci-dessus.
 Côté hors ligne, l'étape suivante serait la **file d'écriture** :

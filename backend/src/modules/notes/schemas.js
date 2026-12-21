@@ -48,11 +48,20 @@ const lines = z
     message: T.schemas.lignesEnDouble,
   });
 
+/** Espaces ramenés à un seul : « Santé  Léa » et « Santé Léa » sont la même. */
+const label = z
+  .string()
+  .transform((texte) => texte.replace(/\s+/g, ' ').trim())
+  .pipe(z.string().min(1).max(30, T.schemas.etiquetteTropLongue));
+
+const labels = z.array(label).max(20, T.schemas.tropDEtiquettes);
+
 export const createNoteSchema = z.object({
   title: title.default(null),
   kind: kind.default('text'),
   body: body.default(''),
   lines: lines.default([]),
+  labels: labels.default([]),
   pinned: pinned.default(false),
   private: isPrivate.default(false),
 });
@@ -91,6 +100,12 @@ export const checkLinesSchema = z.object({
   lineIds: z.array(lineId).min(1).max(300),
   checked: z.boolean(),
 });
+
+export const changeLabelsSchema = z
+  .object({ add: labels.default([]), remove: labels.default([]) })
+  .refine(({ add, remove }) => add.length + remove.length > 0, {
+    message: SOCLE.erreurs.aucuneModification,
+  });
 
 export const noteParamsSchema = z.object({
   id: z.coerce.number().int().positive(),

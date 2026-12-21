@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { PlusIcon, TrashIcon } from '../../components/icons.jsx';
 import { Button } from '../../components/ui/Button.jsx';
@@ -6,6 +6,7 @@ import { T as SOCLE } from '../../textes.js';
 import { Corbeille } from './components/Corbeille.jsx';
 import { NoteCard } from './components/NoteCard.jsx';
 import { NoteEditor } from './components/NoteEditor.jsx';
+import { etiquettesDe, memeEtiquette, porte } from './etiquettes.js';
 import { ListeIcon, NotesIcon } from './NotesIcon.jsx';
 import { chercherNotes } from './recherche.js';
 import { T } from './textes.js';
@@ -27,10 +28,11 @@ export function NotesPage() {
     recharger,
   } = useNotes();
 
-  // `{ kind }` = note vierge, un objet = note existante, `null` = éditeur fermé.
+  // `{ kind, labels }` = note vierge, un objet = note existante, `null` = éditeur fermé.
   const [edition, setEdition] = useState(null);
   const [corbeilleOuverte, setCorbeilleOuverte] = useState(false);
   const [terme, setTerme] = useState('');
+  const [filtre, setFiltre] = useState(null); // une étiquette
   const [supprimee, setSupprimee] = useState(null); // la note qu'on peut encore rappeler
 
   useEffect(() => {
@@ -40,10 +42,18 @@ export function NotesPage() {
   }, [supprimee]);
 
   const enRecherche = notes.length > 0 && terme.trim() !== '';
-  const resultats = enRecherche ? chercherNotes(notes, terme) : [];
+  const etiquettes = useMemo(() => etiquettesDe(notes), [notes]);
+  // La dernière note qui la portait a pu la perdre : filtrer sur une étiquette
+  // disparue viderait l'écran, sans plus de bouton pour en sortir.
+  const active = etiquettes.find((e) => filtre !== null && memeEtiquette(e, filtre)) ?? null;
+  const retenues = active === null ? notes : notes.filter((note) => porte(note, active));
 
-  const epinglees = notes.filter((note) => note.pinned);
-  const autres = notes.filter((note) => !note.pinned);
+  const resultats = enRecherche ? chercherNotes(retenues, terme) : [];
+  const epinglees = retenues.filter((note) => note.pinned);
+  const autres = retenues.filter((note) => !note.pinned);
+
+  // Écrire pendant qu'on regarde « Vacances », c'est écrire pour les vacances.
+  const nouvelle = (kind) => setEdition({ kind, labels: active === null ? [] : [active] });
 
   const proprietes = { onOuvrir: setEdition, onEpingler: epingler };
 
@@ -77,6 +87,33 @@ export function NotesPage() {
               aria-label={T.chercher}
               className="mb-4 min-h-12 w-full rounded-xl bg-surface px-4 ring-1 ring-sand-300 outline-none placeholder:text-sand-400 focus:ring-2 focus:ring-brand-600"
             />
+          )}
+
+          {etiquettes.length > 0 && (
+            // Une rangée qui défile, comme dans les recettes : sa hauteur ne
+            // change pas, et la liste dessous ne bouge pas quand on filtre.
+            <ul
+              aria-label={T.etiquettes.filtrer}
+              className="-mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 py-0.5 pb-1"
+            >
+              {etiquettes.map((etiquette) => (
+                <li key={etiquette} className="shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setFiltre(etiquette === active ? null : etiquette)}
+                    aria-pressed={etiquette === active}
+                    className={[
+                      'min-h-9 rounded-full px-3 text-sm transition',
+                      etiquette === active
+                        ? 'bg-brand-600 text-sur-marque'
+                        : 'bg-surface text-sand-600 ring-1 ring-sand-300 active:bg-sand-100',
+                    ].join(' ')}
+                  >
+                    {etiquette}
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
 
           {enRecherche && (
@@ -157,7 +194,7 @@ export function NotesPage() {
           pique-nique se commence en liste, sans passer par une note. */}
       <button
         type="button"
-        onClick={() => setEdition({ kind: 'list' })}
+        onClick={() => nouvelle('list')}
         aria-label={T.nouvelleListe}
         title={T.nouvelleListe}
         className="bottom-onglets fixed right-5 z-20 mb-21 grid size-12 place-items-center rounded-full bg-surface-haute text-accent shadow-lg ring-1 ring-sand-200 transition-colors hover:bg-sand-50 active:bg-sand-100"
@@ -167,7 +204,7 @@ export function NotesPage() {
 
       <button
         type="button"
-        onClick={() => setEdition({ kind: 'text' })}
+        onClick={() => nouvelle('text')}
         aria-label={T.nouvelle}
         title={T.nouvelle}
         className="bottom-onglets fixed right-4 z-20 mb-4 grid size-14 place-items-center rounded-full bg-brand-600 text-sur-marque shadow-lg transition-colors hover:bg-brand-700 active:bg-brand-800"
@@ -178,6 +215,7 @@ export function NotesPage() {
       {edition && (
         <NoteEditor
           note={edition}
+          etiquettesConnues={etiquettes}
           onEnregistree={noteEnregistree}
           onEpingler={(note) => epingler(notes.find((n) => n.id === note.id) ?? note)}
           onSupprimer={async (id) => {
