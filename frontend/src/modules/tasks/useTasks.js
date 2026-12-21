@@ -60,6 +60,24 @@ export function useTasks() {
     [modifier, refresh],
   );
 
+  /**
+   * La réponse n'est pas appliquée : en cochant deux étapes coup sur coup, la
+   * première à revenir ignore encore la seconde, et la décocherait à l'écran.
+   */
+  const toggleSubtask = useCallback(
+    (task, subtask) => {
+      const done = !subtask.done;
+      return modifier(
+        task,
+        { subtasks: task.subtasks.map((s) => (s.id === subtask.id ? { ...s, done } : s)) },
+        async () => {
+          await tasksApi.toggleSubtask(task.id, subtask.id, done);
+        },
+      );
+    },
+    [modifier],
+  );
+
   const saveTask = useCallback(
     async (task) => {
       if (task.id) {
@@ -133,6 +151,7 @@ export function useTasks() {
     dismissReplanification: useCallback(() => setReplanification(null), []),
     refresh,
     toggleTask,
+    toggleSubtask,
     saveTask,
     removeTask,
     purgeCompleted,

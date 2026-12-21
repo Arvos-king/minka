@@ -25,6 +25,7 @@ export function VueTaches({
   onRetour,
   onModifierListe,
   onToggle,
+  onToggleSubtask,
   onEdit,
   onPurger,
 }) {
@@ -49,6 +50,7 @@ export function VueTaches({
       liste={montrerListe ? lists.find((l) => l.id === task.listId) : undefined}
       sansEcheance={sansEcheance}
       onToggle={onToggle}
+      onToggleSubtask={onToggleSubtask}
       onEdit={onEdit}
     />
   );

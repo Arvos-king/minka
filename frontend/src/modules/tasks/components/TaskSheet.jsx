@@ -8,6 +8,7 @@ import { RYTHMES } from '../echeance.js';
 import { DrapeauIcon } from '../icones.jsx';
 import { teinteListe } from '../listes.js';
 import { T } from '../textes.js';
+import { SousTachesChamp, ligneDeSaisie } from './SousTachesChamp.jsx';
 
 const RACCOURCIS_DATE = [
   { libelle: T.feuille.raccourcis.sansDate, jours: null },
@@ -32,6 +33,8 @@ export function TaskSheet({ task, people, lists, onSave, onDelete, onClose }) {
   const [note, setNote] = useState(task.note ?? '');
   const [listId, setListId] = useState(task.listId ?? null);
   const [flagged, setFlagged] = useState(task.flagged ?? false);
+  const [lignes, setLignes] = useState(() => (task.subtasks ?? []).map(ligneDeSaisie));
+  const [lignesTouchees, setLignesTouchees] = useState(false);
 
   const [enregistrement, setEnregistrement] = useState(false);
   const [erreur, setErreur] = useState(null);
@@ -74,6 +77,15 @@ export function TaskSheet({ task, people, lists, onSave, onDelete, onClose }) {
         note: note.trim() || null,
         listId,
         flagged,
+        // Seulement si on les a touchées : renvoyer la liste telle qu'elle était
+        // à l'ouverture effacerait une étape ajoutée par l'autre entre-temps.
+        ...(lignesTouchees
+          ? {
+              subtasks: lignes
+                .map((ligne) => ({ id: ligne.id, title: ligne.title.trim() }))
+                .filter((ligne) => ligne.title !== ''),
+            }
+          : {}),
       });
       onClose();
     } catch (apiError) {
@@ -113,6 +125,14 @@ export function TaskSheet({ task, people, lists, onSave, onDelete, onClose }) {
             required
             maxLength={160}
             className="min-h-12 w-full rounded-xl bg-surface px-4 ring-1 ring-sand-300 outline-none placeholder:text-sand-400 focus:ring-2 focus:ring-brand-600"
+          />
+
+          <SousTachesChamp
+            lignes={lignes}
+            onChange={(suivantes) => {
+              setLignes(suivantes);
+              setLignesTouchees(true);
+            }}
           />
 
           <button

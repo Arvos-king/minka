@@ -9,8 +9,10 @@ import {
   createTaskSchema,
   listQuerySchema,
   purgeQuerySchema,
+  subtaskParamsSchema,
   taskParamsSchema,
   updateListSchema,
+  updateSubtaskSchema,
   updateTaskSchema,
 } from './schemas.js';
 import {
@@ -24,6 +26,7 @@ import {
   getTask,
   listLists,
   listTasks,
+  setSubtaskDone,
   updateList,
   updateTask,
 } from './service.js';
@@ -101,6 +104,18 @@ router.delete('/items/:id', validate({ params: taskParamsSchema }), (req, res) =
 
   res.json({ ok: true, counts: countTasks() });
 });
+
+router.patch(
+  '/items/:id/subtasks/:subtaskId',
+  validate({ params: subtaskParamsSchema, body: updateSubtaskSchema }),
+  (req, res) => {
+    const { id, subtaskId } = req.valid.params;
+    if (setSubtaskDone(id, subtaskId, req.valid.body.done) === 0) {
+      throw new AppError(404, 'SUBTASK_NOT_FOUND', T.sousTacheIntrouvable);
+    }
+    res.json({ task: getTask(id) });
+  },
+);
 
 // --- Listes ------------------------------------------------------------------
 

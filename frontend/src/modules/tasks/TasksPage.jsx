@@ -40,6 +40,7 @@ export function TasksPage() {
     dismissReplanification,
     refresh,
     toggleTask,
+    toggleSubtask,
     saveTask,
     removeTask,
     purgeCompleted,
@@ -174,6 +175,7 @@ export function TasksPage() {
           onRetour={revenir}
           onModifierListe={setReglageListe}
           onToggle={toggleTask}
+          onToggleSubtask={toggleSubtask}
           onEdit={setSaisie}
           onPurger={() => purgeCompleted(vue, filtre)}
         />

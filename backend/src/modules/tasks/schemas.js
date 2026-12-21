@@ -21,6 +21,16 @@ const note = z.string().trim().max(500, T.schemas.noteTropLongue).nullable();
 const assigneeId = z.number().int().positive().nullable();
 const listId = z.number().int().positive().nullable();
 
+/**
+ * Les sous-tâches d'une tâche, dans l'ordre. Celles qui portent un `id` sont
+ * gardées, les autres créées, les absentes supprimées. L'état coché n'en fait
+ * pas partie : il a sa route, pour qu'enregistrer un formulaire ouvert depuis
+ * un moment ne décoche pas ce que l'autre vient de faire.
+ */
+const subtasks = z
+  .array(z.object({ id: z.number().int().positive().optional(), title }))
+  .max(50, T.schemas.tropDeSousTaches);
+
 export const createTaskSchema = z
   .object({
     title,
@@ -30,6 +40,7 @@ export const createTaskSchema = z
     note: note.default(null),
     listId: listId.default(null),
     flagged: z.boolean().default(false),
+    subtasks: subtasks.default([]),
   })
   /*
    * Une tâche qui revient a besoin d'un point de départ : sans échéance, on ne
@@ -51,6 +62,7 @@ export const updateTaskSchema = z
     note: note.optional(),
     listId: listId.optional(),
     flagged: z.boolean().optional(),
+    subtasks: subtasks.optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: SOCLE.erreurs.aucuneModification,
@@ -63,6 +75,13 @@ export const listQuerySchema = z.object({
 export const taskParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
+
+export const subtaskParamsSchema = z.object({
+  id: z.coerce.number().int().positive(),
+  subtaskId: z.coerce.number().int().positive(),
+});
+
+export const updateSubtaskSchema = z.object({ done: z.boolean() });
 
 /**
  * Ce que vise la purge. Sans paramètre, toutes les tâches faites.

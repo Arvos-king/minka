@@ -899,6 +899,10 @@ d'écran, vaut partout.
 - une tâche ajoutée depuis une vue **s'y trouve** : datée du jour depuis
   « Aujourd'hui », rangée dans la liste ouverte, marquée d'un drapeau depuis
   « Importantes » ;
+- une tâche peut se découper en **sous-tâches**, à cocher sur sa ligne sans
+  l'ouvrir ; leur avancement (« 2/5 ») reste visible une fois repliées. Les
+  cocher toutes ne termine pas la tâche, et une tâche récurrente qui repart les
+  remet toutes à faire ;
 - la vue est dans l'adresse (`/taches?vue=aujourdhui`, `/taches?liste=3`) : le
   geste « retour » du téléphone ramène à l'accueil des tâches ;
 - une tâche peut avoir une **échéance** et un **rythme** (chaque jour, semaine,
@@ -917,10 +921,11 @@ d'écran, vaut partout.
 | Route | Effet |
 | --- | --- |
 | `GET /api/tasks/items?status=pending\|done\|all` | Tâches, listes et compteurs |
-| `POST /api/tasks/items` | Création |
+| `POST /api/tasks/items` | Création, sous-tâches comprises (`subtasks`) |
 | `PATCH /api/tasks/items/:id` | Modification — `done: true` replanifie une tâche récurrente et renvoie `rescheduled` |
 | `DELETE /api/tasks/items/completed?listId=…&assigneeId=…` | Purge des tâches faites — `listId=none` vise celles sans liste, sans paramètre toutes |
 | `DELETE /api/tasks/items/:id` | Suppression |
+| `PATCH /api/tasks/items/:id/subtasks/:subtaskId` | Coche ou décoche une sous-tâche |
 | `POST /api/tasks/lists` | Création d'une liste |
 | `PATCH /api/tasks/lists/:id` | Nom, couleur, symbole |
 | `DELETE /api/tasks/lists/:id` | Suppression — ses tâches restent, sans liste |

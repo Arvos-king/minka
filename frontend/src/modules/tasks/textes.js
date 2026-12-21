@@ -34,6 +34,15 @@ export const TEXTES = {
 
     sections: { retard: 'En retard' },
 
+    sousTaches: {
+      titre: 'Sous-tâches',
+      placeholder: 'Une étape',
+      ajouter: 'Ajouter une sous-tâche',
+      numero: (n) => `Sous-tâche ${n}`,
+      retirer: (n) => `Retirer la sous-tâche ${n}`,
+      avancement: (faites, total) => `Sous-tâches : ${faites} sur ${total} faites`,
+    },
+
     listes: {
       titre: 'Mes listes',
       retour: 'Listes',
@@ -127,6 +136,15 @@ export const TEXTES = {
     },
 
     sections: { retard: 'Overdue' },
+
+    sousTaches: {
+      titre: 'Subtasks',
+      placeholder: 'A step',
+      ajouter: 'Add a subtask',
+      numero: (n) => `Subtask ${n}`,
+      retirer: (n) => `Remove subtask ${n}`,
+      avancement: (faites, total) => `Subtasks: ${faites} of ${total} done`,
+    },
 
     listes: {
       titre: 'My lists',

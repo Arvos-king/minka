@@ -4,6 +4,8 @@ export const tasksApi = {
   list: () => api.get('/tasks/items'),
   create: (task) => api.post('/tasks/items', task),
   update: (id, fields) => api.patch(`/tasks/items/${id}`, fields),
+  toggleSubtask: (id, subtaskId, done) =>
+    api.patch(`/tasks/items/${id}/subtasks/${subtaskId}`, { done }),
   remove: (id) => api.delete(`/tasks/items/${id}`),
   /** @param {{ listId?: number|'none', assigneeId?: number }} cible */
   purgeCompleted: (cible) => {

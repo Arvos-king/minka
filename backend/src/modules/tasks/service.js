@@ -2,10 +2,10 @@
  * Accès aux tâches, et logique de replanification.
  */
 
-import { stmt } from '../../db/index.js';
+import { db, stmt } from '../../db/index.js';
 import { prochaineEcheance } from '../../lib/recurrence.js';
 
-function toPublicTask(row) {
+function toPublicTask(row, subtasks = []) {
   if (!row) return null;
   return {
     id: row.id,
@@ -18,10 +18,23 @@ function toPublicTask(row) {
     completedAt: row.completed_at,
     listId: row.list_id,
     flagged: row.flagged === 1,
+    subtasks,
   };
 }
 
+const toPublicSubtask = (row) => ({ id: row.id, title: row.title, done: row.done === 1 });
+
 // --- Lecture -----------------------------------------------------------------
+
+/** Joint leurs sous-tâches à des tâches, en une requête et non une par tâche. */
+function avecSousTaches(rows) {
+  const parTache = new Map();
+  for (const row of stmt('SELECT * FROM subtasks ORDER BY task_id, position, id').all()) {
+    if (!parTache.has(row.task_id)) parTache.set(row.task_id, []);
+    parTache.get(row.task_id).push(toPublicSubtask(row));
+  }
+  return rows.map((row) => toPublicTask(row, parTache.get(row.id)));
+}
 
 /**
  * Tâches triées : d'abord ce qui reste à faire, par échéance la plus proche,
@@ -30,31 +43,38 @@ function toPublicTask(row) {
  */
 export function listTasks(status) {
   if (status === 'pending') {
-    return stmt(
-      'SELECT * FROM tasks WHERE done = 0 ORDER BY due_on IS NULL, due_on, created_at, id',
-    )
-      .all()
-      .map(toPublicTask);
+    return avecSousTaches(
+      stmt(
+        'SELECT * FROM tasks WHERE done = 0 ORDER BY due_on IS NULL, due_on, created_at, id',
+      ).all(),
+    );
   }
   if (status === 'done') {
-    return stmt('SELECT * FROM tasks WHERE done = 1 ORDER BY completed_at DESC, id DESC')
-      .all()
-      .map(toPublicTask);
+    return avecSousTaches(
+      stmt('SELECT * FROM tasks WHERE done = 1 ORDER BY completed_at DESC, id DESC').all(),
+    );
   }
-  return stmt(`
-    SELECT * FROM tasks
-    ORDER BY done,
-             CASE WHEN done = 0 THEN due_on IS NULL END,
-             CASE WHEN done = 0 THEN due_on END,
-             CASE WHEN done = 1 THEN completed_at END DESC,
-             id
-  `)
-    .all()
-    .map(toPublicTask);
+  return avecSousTaches(
+    stmt(`
+      SELECT * FROM tasks
+      ORDER BY done,
+               CASE WHEN done = 0 THEN due_on IS NULL END,
+               CASE WHEN done = 0 THEN due_on END,
+               CASE WHEN done = 1 THEN completed_at END DESC,
+               id
+    `).all(),
+  );
 }
 
 export function getTask(id) {
-  return toPublicTask(stmt('SELECT * FROM tasks WHERE id = ?').get(id));
+  const row = stmt('SELECT * FROM tasks WHERE id = ?').get(id);
+  if (!row) return null;
+  return toPublicTask(
+    row,
+    stmt('SELECT * FROM subtasks WHERE task_id = ? ORDER BY position, id')
+      .all(id)
+      .map(toPublicSubtask),
+  );
 }
 
 export function countTasks() {
@@ -69,13 +89,52 @@ export function countTasks() {
 
 // --- Écriture ----------------------------------------------------------------
 
-export function createTask(task, userId) {
-  const result = stmt(`
-    INSERT INTO tasks (title, due_on, recurrence, assignee_id, note, list_id, flagged, created_by)
-    VALUES (:title, :dueOn, :recurrence, :assigneeId, :note, :listId, :flagged, :createdBy)
-  `).run({ ...task, flagged: task.flagged ? 1 : 0, createdBy: userId });
+/**
+ * Aligne les sous-tâches d'une tâche sur la liste reçue.
+ *
+ * Un `id` inconnu de cette tâche — l'autre l'a supprimée entre-temps — donne
+ * une nouvelle ligne : on ne perd pas ce qui était sous les yeux.
+ */
+function enregistrerSousTaches(taskId, subtasks) {
+  const restantes = new Set(
+    stmt('SELECT id FROM subtasks WHERE task_id = ?').all(taskId).map((row) => row.id),
+  );
 
-  return getTask(result.lastInsertRowid);
+  subtasks.forEach(({ id, title }, position) => {
+    if (restantes.delete(id)) {
+      stmt('UPDATE subtasks SET title = ?, position = ? WHERE id = ?').run(title, position, id);
+    } else {
+      stmt('INSERT INTO subtasks (task_id, title, position) VALUES (?, ?, ?)').run(
+        taskId,
+        title,
+        position,
+      );
+    }
+  });
+
+  for (const id of restantes) stmt('DELETE FROM subtasks WHERE id = ?').run(id);
+}
+
+/** @returns {number} 0 si cette sous-tâche n'existe pas, ou pas dans cette tâche. */
+export function setSubtaskDone(taskId, subtaskId, done) {
+  return stmt('UPDATE subtasks SET done = ? WHERE id = ? AND task_id = ?').run(
+    done ? 1 : 0,
+    subtaskId,
+    taskId,
+  ).changes;
+}
+
+// En transaction : une tâche sans ses sous-tâches serait à moitié enregistrée.
+export function createTask({ subtasks = [], ...task }, userId) {
+  return db.transaction(() => {
+    const result = stmt(`
+      INSERT INTO tasks (title, due_on, recurrence, assignee_id, note, list_id, flagged, created_by)
+      VALUES (:title, :dueOn, :recurrence, :assigneeId, :note, :listId, :flagged, :createdBy)
+    `).run({ ...task, flagged: task.flagged ? 1 : 0, createdBy: userId });
+
+    enregistrerSousTaches(result.lastInsertRowid, subtasks);
+    return getTask(result.lastInsertRowid);
+  })();
 }
 
 const COLONNES = {
@@ -130,10 +189,17 @@ export function updateTask(id, fields) {
     }
   }
 
-  values.push(id);
-  stmt(`UPDATE tasks SET ${assignments.join(', ')} WHERE id = ?`).run(...values);
+  return db.transaction(() => {
+    // Rien à écrire dans `tasks` quand seules les sous-tâches ont changé.
+    if (assignments.length > 0) {
+      stmt(`UPDATE tasks SET ${assignments.join(', ')} WHERE id = ?`).run(...values, id);
+    }
+    if (fields.subtasks !== undefined) enregistrerSousTaches(id, fields.subtasks);
+    // La tâche repart pour un tour : ses étapes aussi sont à refaire.
+    if (rescheduled) stmt('UPDATE subtasks SET done = 0 WHERE task_id = ?').run(id);
 
-  return { task: getTask(id), rescheduled };
+    return { task: getTask(id), rescheduled };
+  })();
 }
 
 export function deleteTask(id) {
