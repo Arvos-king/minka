@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { estVide, extrait, libelleModification, titreAffiche } from './apercu.js';
+import { estVide, extrait, joursRestants, libelleModification, titreAffiche } from './apercu.js';
 
 const note = (champs) => ({ title: null, body: '', ...champs });
 
@@ -22,6 +22,12 @@ describe('titreAffiche', () => {
   it('ne renvoie rien pour une note vide', () => {
     assert.equal(titreAffiche(note()), '');
     assert.equal(titreAffiche(note({ title: '   ', body: '  \n ' })), '');
+  });
+
+  it('prend la première ligne d’une liste sans titre', () => {
+    const lines = [{ id: 'a', text: 'Tente', checked: false, level: 0 }];
+    assert.equal(titreAffiche(note({ kind: 'list', lines })), 'Tente');
+    assert.equal(titreAffiche(note({ kind: 'list', lines: [] })), '');
   });
 
   it('tronque un titre trop long', () => {
@@ -74,6 +80,21 @@ describe('estVide', () => {
   it('ne s’y trompe pas dès qu’il y a du contenu', () => {
     assert.equal(estVide(note({ title: 'Codes' })), false);
     assert.equal(estVide(note({ body: 'x' })), false);
+    assert.equal(estVide(note({ lines: [{ id: 'a', text: 'x' }] })), false);
+  });
+});
+
+describe('joursRestants', () => {
+  const MAINTENANT = Date.parse('2026-08-18T14:00:00Z');
+
+  it('compte le jour entamé', () => {
+    assert.equal(joursRestants('2026-09-17T14:00:00Z', MAINTENANT), 30);
+    assert.equal(joursRestants('2026-08-19T10:00:00Z', MAINTENANT), 1);
+  });
+
+  it('ne descend pas sous un jour', () => {
+    // Échue pendant qu'on regarde la corbeille : « dans 0 jour » ne dirait rien.
+    assert.equal(joursRestants('2026-08-18T13:00:00Z', MAINTENANT), 1);
   });
 });
 

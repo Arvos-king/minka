@@ -88,3 +88,20 @@ export function useEnLigne() {
 
   return present;
 }
+
+/**
+ * Oublie les réponses de l'API gardées pour le hors-ligne.
+ *
+ * Le cache du service worker ne sait pas à qui il répond : sur un appareil
+ * partagé, les notes privées de l'un seraient resservies à l'autre dès que le
+ * réseau faiblit. Il se vide donc à chaque changement de session.
+ *
+ * `caches` n'existe qu'en HTTPS, comme le service worker qui le remplit.
+ */
+export async function oublierReponses() {
+  try {
+    await globalThis.caches?.delete('minka-api');
+  } catch {
+    // Stockage refusé par le navigateur : il n'y avait alors rien à oublier.
+  }
+}
