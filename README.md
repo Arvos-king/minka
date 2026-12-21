@@ -903,6 +903,17 @@ d'écran, vaut partout.
   l'ouvrir ; leur avancement (« 2/5 ») reste visible une fois repliées. Les
   cocher toutes ne termine pas la tâche, et une tâche récurrente qui repart les
   remet toutes à faire ;
+- le bouton **+** ouvre une barre où les tâches s'écrivent à la suite, « Entrée »
+  passant à la suivante ; « Détails » ouvre le panneau complet ;
+- **glisser une tâche vers la gauche** découvre de quoi la reporter, la marquer
+  d'un drapeau ou la supprimer. Reporter une tâche récurrente ne décale pas son
+  rythme : les poubelles du mardi remises au mercredi reviennent mardi ;
+- cocher, reporter et supprimer **s'annulent** pendant quelques secondes. Une
+  tâche supprimée reste un jour en base (`deleted_at`) avant de disparaître pour
+  de bon, à la suppression suivante ;
+- une liste se **range à la main** (« Réordonner »), ou revient au tri par date.
+  Cet ordre ne vaut que dans la liste ; les tâches ajoutées ensuite se placent à
+  la fin ;
 - la vue est dans l'adresse (`/taches?vue=aujourdhui`, `/taches?liste=3`) : le
   geste « retour » du téléphone ramène à l'accueil des tâches ;
 - une tâche peut avoir une **échéance** et un **rythme** (chaque jour, semaine,
@@ -924,14 +935,16 @@ d'écran, vaut partout.
 | `POST /api/tasks/items` | Création, sous-tâches comprises (`subtasks`) |
 | `PATCH /api/tasks/items/:id` | Modification — `done: true` replanifie une tâche récurrente et renvoie `rescheduled` |
 | `DELETE /api/tasks/items/completed?listId=…&assigneeId=…` | Purge des tâches faites — `listId=none` vise celles sans liste, sans paramètre toutes |
-| `DELETE /api/tasks/items/:id` | Suppression |
+| `DELETE /api/tasks/items/:id` | Suppression, annulable un jour durant |
+| `POST /api/tasks/items/:id/restore` | Annule la suppression |
+| `PUT /api/tasks/order` | Range une liste (`listId`, `ids`) — `ids` vide : tri par date |
 | `PATCH /api/tasks/items/:id/subtasks/:subtaskId` | Coche ou décoche une sous-tâche |
 | `POST /api/tasks/lists` | Création d'une liste |
 | `PATCH /api/tasks/lists/:id` | Nom, couleur, symbole |
 | `DELETE /api/tasks/lists/:id` | Suppression — ses tâches restent, sans liste |
 
-Le calcul d'échéance repart toujours de la date d'origine plutôt que de la
-précédente valeur calculée. C'est ce qui évite la dérive d'une tâche mensuelle
+Le calcul d'échéance repart toujours de la date d'origine (`anchor_on`) plutôt
+que de la précédente valeur calculée. C'est ce qui évite la dérive d'une tâche mensuelle
 tombant le 31 : en enchaînant les additions, elle serait ramenée au 28 en
 passant par février, puis y resterait.
 

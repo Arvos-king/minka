@@ -8,6 +8,7 @@ import {
   createListSchema,
   createTaskSchema,
   listQuerySchema,
+  orderSchema,
   purgeQuerySchema,
   subtaskParamsSchema,
   taskParamsSchema,
@@ -26,6 +27,8 @@ import {
   getTask,
   listLists,
   listTasks,
+  reorderTasks,
+  restoreTask,
   setSubtaskDone,
   updateList,
   updateTask,
@@ -103,6 +106,21 @@ router.delete('/items/:id', validate({ params: taskParamsSchema }), (req, res) =
   if (deleteTask(req.valid.params.id) === 0) throw taskNotFound();
 
   res.json({ ok: true, counts: countTasks() });
+});
+
+/** Annule une suppression, tant qu'elle n'a pas été rendue définitive. */
+router.post('/items/:id/restore', validate({ params: taskParamsSchema }), (req, res) => {
+  const { id } = req.valid.params;
+  if (restoreTask(id) === 0) throw taskNotFound();
+
+  res.json({ task: getTask(id), counts: countTasks() });
+});
+
+router.put('/order', validate({ body: orderSchema }), (req, res) => {
+  const { listId, ids } = req.valid.body;
+  verifierListe(listId);
+  reorderTasks(listId, ids);
+  res.json({ ok: true });
 });
 
 router.patch(

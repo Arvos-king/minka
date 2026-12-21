@@ -3,31 +3,17 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { PlusIcon } from '../../components/icons.jsx';
 import { PeopleSheet } from '../../components/PeopleSheet.jsx';
-import { formateurDate } from '../../lib/langue.js';
 import { couleurPersonne, usePeople } from '../../lib/people.js';
 import { T as SOCLE } from '../../textes.js';
 import { AccueilTaches } from './components/AccueilTaches.jsx';
+import { AjoutRapide } from './components/AjoutRapide.jsx';
+import { BarreAnnulation } from './components/BarreAnnulation.jsx';
 import { ListSheet } from './components/ListSheet.jsx';
 import { TaskSheet } from './components/TaskSheet.jsx';
 import { VueTaches } from './components/VueTaches.jsx';
 import { T } from './textes.js';
 import { useTasks } from './useTasks.js';
 import { adresseVue, lireVue, valeursInitiales } from './vues.js';
-
-/**
- * Date en toutes lettres, avec l'année dès qu'elle diffère de l'année en cours :
- * une tâche annuelle replanifiée revient l'an prochain, et « mardi 17 août »
- * seul se lirait comme aujourd'hui.
- */
-function libelleDateLongue(date) {
-  const objet = new Date(`${date}T12:00:00`);
-  return formateurDate({
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    ...(objet.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
-  }).format(objet);
-}
 
 export function TasksPage() {
   const {
@@ -36,11 +22,15 @@ export function TasksPage() {
     status,
     error,
     dismissError,
-    replanification,
-    dismissReplanification,
+    geste,
+    oublierGeste,
     refresh,
     toggleTask,
     toggleSubtask,
+    postponeTask,
+    flagTask,
+    addTask,
+    reorderTasks,
     saveTask,
     removeTask,
     purgeCompleted,
@@ -56,17 +46,10 @@ export function TasksPage() {
   const vue = lireVue(parametres);
 
   const [saisie, setSaisie] = useState(null); // une tâche ; sans `id`, une nouvelle
+  const [ajoutOuvert, setAjoutOuvert] = useState(false);
   const [reglageListe, setReglageListe] = useState(null); // {} = nouvelle liste
   const [gestionMembres, setGestionMembres] = useState(false);
   const [filtre, setFiltre] = useState(null); // null = tout le monde
-
-  // Le message de replanification s'efface de lui-même : c'est une confirmation
-  // discrète, pas une alerte à traiter.
-  useEffect(() => {
-    if (!replanification) return undefined;
-    const minuteur = setTimeout(dismissReplanification, 4000);
-    return () => clearTimeout(minuteur);
-  }, [replanification, dismissReplanification]);
 
   const visibles = filtre === null ? tasks : tasks.filter((t) => t.assigneeId === filtre);
 
@@ -88,7 +71,8 @@ export function TasksPage() {
   }, [listeDisparue, navigate, location.pathname]);
 
   return (
-    <div className="pb-24">
+    // Plus de place en bas quand la barre d'ajout y est, plus haute que le bouton.
+    <div className={ajoutOuvert ? 'pb-36' : 'pb-24'}>
       {error && (
         <div role="alert" className="mb-4 flex items-start gap-3 rounded-xl bg-red-50 px-4 py-3">
           <p className="flex-1 text-sm text-danger">{error}</p>
@@ -96,12 +80,6 @@ export function TasksPage() {
             {SOCLE.commun.fermer}
           </button>
         </div>
-      )}
-
-      {replanification && (
-        <p role="status" className="mb-4 rounded-xl bg-brand-100 px-4 py-3 text-sm text-accent">
-          {T.revient(replanification.titre, libelleDateLongue(replanification.dueOn))}
-        </p>
       )}
 
       {/* Filtre par personne, qui sert aussi de légende et d'accès à la
@@ -177,18 +155,38 @@ export function TasksPage() {
           onToggle={toggleTask}
           onToggleSubtask={toggleSubtask}
           onEdit={setSaisie}
+          onPostpone={postponeTask}
+          onFlag={flagTask}
+          onDelete={(task) => removeTask(task.id)}
+          onReorder={(ids) => reorderTasks(vue.id, ids)}
           onPurger={() => purgeCompleted(vue, filtre)}
         />
       )}
 
-      <button
-        type="button"
-        onClick={() => setSaisie(valeursInitiales(vue, filtre))}
-        aria-label={T.ajouter}
-        className="bottom-onglets fixed right-4 z-20 mb-4 grid size-14 place-items-center rounded-full bg-brand-600 text-sur-marque shadow-lg transition-colors hover:bg-brand-700 active:bg-brand-800"
-      >
-        <PlusIcon className="size-7" />
-      </button>
+      {geste && <BarreAnnulation geste={geste} relevee={ajoutOuvert} onFermer={oublierGeste} />}
+
+      {ajoutOuvert ? (
+        <AjoutRapide
+          // Changer de vue ou de personne change ce qu'on préremplit.
+          key={`${vue ? adresseVue(vue) : ''}|${filtre}`}
+          valeurs={valeursInitiales(vue, filtre)}
+          onAjouter={addTask}
+          onDetails={(task) => {
+            setAjoutOuvert(false);
+            setSaisie(task);
+          }}
+          onFermer={() => setAjoutOuvert(false)}
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setAjoutOuvert(true)}
+          aria-label={T.ajouter}
+          className="bottom-onglets fixed right-4 z-20 mb-4 grid size-14 place-items-center rounded-full bg-brand-600 text-sur-marque shadow-lg transition-colors hover:bg-brand-700 active:bg-brand-800"
+        >
+          <PlusIcon className="size-7" />
+        </button>
+      )}
 
       {saisie && (
         <TaskSheet

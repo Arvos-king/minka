@@ -66,6 +66,30 @@ export function ListeIcon(props) {
   );
 }
 
+/** Six points : ce qui se saisit pour être déplacé. */
+export function PoigneeIcon(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...props}>
+      <circle cx="9" cy="6" r="1.6" />
+      <circle cx="15" cy="6" r="1.6" />
+      <circle cx="9" cy="12" r="1.6" />
+      <circle cx="15" cy="12" r="1.6" />
+      <circle cx="9" cy="18" r="1.6" />
+      <circle cx="15" cy="18" r="1.6" />
+    </svg>
+  );
+}
+
+/** Un agenda et une flèche : remettre à plus tard. */
+export function ReporterIcon(props) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M21 11V8a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h5M3 10h18M8 3v4m8-4v4" />
+      <path d="M14 17.5h7m-3-3 3 3-3 3" />
+    </svg>
+  );
+}
+
 export function ChevronGaucheIcon(props) {
   return (
     <svg {...base} {...props}>

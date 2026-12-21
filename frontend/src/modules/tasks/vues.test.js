@@ -7,6 +7,8 @@ import {
   compter,
   contenu,
   lireVue,
+  placer,
+  reportee,
   retient,
   sectionner,
   valeursInitiales,
@@ -86,6 +88,26 @@ describe('contenu', () => {
     assert.deepEqual(aFaire, [tot, tard, sansDate]);
   });
 
+  it('suit l’ordre donné à la main, dans sa liste seulement', () => {
+    const date = tache({ listId: 1, dueOn: JOUR });
+    const second = tache({ listId: 1, position: 1 });
+    const premier = tache({ listId: 1, position: 0, dueOn: '2027-01-10' });
+    const tasks = [date, second, premier];
+    assert.deepEqual(contenu(tasks, { type: 'liste', id: 1 }, JOUR).aFaire, [premier, second, date]);
+    assert.deepEqual(contenu(tasks, { type: 'toutes' }, JOUR).aFaire, [date, premier, second]);
+  });
+
+  it('met à la fin la tâche en cours d’envoi', () => {
+    const ancienne = tache();
+    const envoi = tache({ id: -5 });
+    const autreEnvoi = tache({ id: -6 });
+    assert.deepEqual(contenu([envoi, autreEnvoi, ancienne], { type: 'toutes' }, JOUR).aFaire, [
+      ancienne,
+      envoi,
+      autreEnvoi,
+    ]);
+  });
+
   it('montre d’abord la dernière cochée', () => {
     const avant = tache({ done: true, completedAt: '2026-12-20 08:00:00' });
     const apres = tache({ done: true, completedAt: '2026-12-21 08:00:00' });
@@ -159,6 +181,23 @@ describe('sectionner', () => {
   it('se passe de titres tant qu’il n’y a pas de liste', () => {
     assert.deepEqual(titres(sectionner([tache(), tache()], { type: 'toutes' }, [])), [null]);
     assert.deepEqual(sectionner([], { type: 'toutes' }, [MAISON]), []);
+  });
+});
+
+describe('placer', () => {
+  it('déplace vers le haut, vers le bas, et sur place', () => {
+    assert.deepEqual(placer([1, 2, 3], 3, 0), [3, 1, 2]);
+    assert.deepEqual(placer([1, 2, 3], 1, 2), [2, 3, 1]);
+    assert.deepEqual(placer([1, 2, 3], 2, 1), [1, 2, 3]);
+  });
+});
+
+describe('reportee', () => {
+  it('remet à demain ce qui est dû, et repousse d’un jour ce qui ne l’est pas', () => {
+    assert.equal(reportee(tache({ dueOn: '2026-12-10' }), JOUR), '2026-12-22');
+    assert.equal(reportee(tache({ dueOn: JOUR }), JOUR), '2026-12-22');
+    assert.equal(reportee(tache(), JOUR), '2026-12-22');
+    assert.equal(reportee(tache({ dueOn: '2026-12-31' }), JOUR), '2027-01-01');
   });
 });
 

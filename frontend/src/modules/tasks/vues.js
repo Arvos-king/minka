@@ -77,15 +77,31 @@ export function retient(task, vue, jour = aujourdhui()) {
   }
 }
 
+// Une tâche en cours d'envoi porte un identifiant négatif : elle vient d'être
+// écrite, sa place est à la fin, pas au début.
+const rangCreation = (task) => (task.id < 0 ? Number.MAX_SAFE_INTEGER : task.id);
+
 const parEcheance = (a, b) => {
-  if (a.dueOn === b.dueOn) return a.id - b.id;
+  if (a.dueOn === b.dueOn) return rangCreation(a) - rangCreation(b);
   if (!a.dueOn) return 1;
   if (!b.dueOn) return -1;
   return a.dueOn < b.dueOn ? -1 : 1;
 };
 
+/** Les tâches rangées à la main d'abord, puis les autres par échéance. */
+const parRang = (a, b) => {
+  const [rangA, rangB] = [a.position ?? null, b.position ?? null];
+  if (rangA === rangB) return parEcheance(a, b);
+  if (rangA === null) return 1;
+  if (rangB === null) return -1;
+  return rangA - rangB;
+};
+
 /**
  * Les tâches de la vue, à faire puis faites.
+ *
+ * L'ordre donné à la main ne vaut que dans la liste où on l'a donné : ailleurs,
+ * les listes se mêlent et leurs rangs ne se comparent pas.
  *
  * Triées ici, et pas seulement par le serveur : décocher une tâche la remet
  * aussitôt à son rang, sans attendre un rechargement.
@@ -93,7 +109,7 @@ const parEcheance = (a, b) => {
 export function contenu(tasks, vue, jour = aujourdhui()) {
   const retenues = tasks.filter((task) => retient(task, vue, jour));
   return {
-    aFaire: retenues.filter((task) => !task.done).sort(parEcheance),
+    aFaire: retenues.filter((task) => !task.done).sort(vue.type === 'liste' ? parRang : parEcheance),
     faites: retenues
       .filter((task) => task.done)
       .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? '') || b.id - a.id),
@@ -103,6 +119,20 @@ export function contenu(tasks, vue, jour = aujourdhui()) {
 /** Combien de tâches restent à faire dans la vue. */
 export function compter(tasks, vue, jour = aujourdhui()) {
   return tasks.filter((task) => !task.done && retient(task, vue, jour)).length;
+}
+
+/** Déplace un identifiant au rang voulu, compté sans lui. */
+export function placer(ids, id, rang) {
+  const autres = ids.filter((autre) => autre !== id);
+  return [...autres.slice(0, rang), id, ...autres.slice(rang)];
+}
+
+/**
+ * L'échéance d'une tâche qu'on remet à plus tard : demain si elle est due, en
+ * retard ou sans date, un jour de plus si elle était déjà pour plus tard.
+ */
+export function reportee(task, jour = aujourdhui()) {
+  return decalerJours(task.dueOn && task.dueOn > jour ? task.dueOn : jour, 1);
 }
 
 // --- Sections ----------------------------------------------------------------

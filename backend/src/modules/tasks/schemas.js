@@ -23,12 +23,19 @@ const listId = z.number().int().positive().nullable();
 
 /**
  * Les sous-tâches d'une tâche, dans l'ordre. Celles qui portent un `id` sont
- * gardées, les autres créées, les absentes supprimées. L'état coché n'en fait
- * pas partie : il a sa route, pour qu'enregistrer un formulaire ouvert depuis
- * un moment ne décoche pas ce que l'autre vient de faire.
+ * gardées, les autres créées, les absentes supprimées. L'état coché a sa propre
+ * route, pour qu'enregistrer un formulaire ouvert depuis un moment ne décoche
+ * pas ce que l'autre vient de faire ; `done` ne sert ici qu'à annuler, quand il
+ * faut rendre d'un coup les étapes d'une tâche récurrente repartie trop tôt.
  */
 const subtasks = z
-  .array(z.object({ id: z.number().int().positive().optional(), title }))
+  .array(
+    z.object({
+      id: z.number().int().positive().optional(),
+      title,
+      done: z.boolean().optional(),
+    }),
+  )
   .max(50, T.schemas.tropDeSousTaches);
 
 export const createTaskSchema = z
@@ -57,6 +64,7 @@ export const updateTaskSchema = z
     title: title.optional(),
     done: z.boolean().optional(),
     dueOn: isoDate.nullable().optional(),
+    anchorOn: isoDate.nullable().optional(),
     recurrence: recurrence.optional(),
     assigneeId: assigneeId.optional(),
     note: note.optional(),
@@ -92,6 +100,15 @@ export const updateSubtaskSchema = z.object({ done: z.boolean() });
 export const purgeQuerySchema = z.object({
   listId: z.union([z.literal('none'), z.coerce.number().int().positive()]).optional(),
   assigneeId: z.coerce.number().int().positive().optional(),
+});
+
+/**
+ * L'ordre d'une liste, de haut en bas. Vide, il rend la liste au tri par date.
+ * `listId: null` = les tâches sans liste.
+ */
+export const orderSchema = z.object({
+  listId,
+  ids: z.array(z.number().int().positive()).max(1000),
 });
 
 // --- Listes ------------------------------------------------------------------

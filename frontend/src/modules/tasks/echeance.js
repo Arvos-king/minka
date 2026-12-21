@@ -21,6 +21,16 @@ export function formaterDate(date, langue = LANGUE) {
   return formateurDate(memeAnnee ? FORMAT_COURT : FORMAT_AVEC_ANNEE, langue).format(objet);
 }
 
+/** « mardi 17 août », pour une phrase. Même règle pour l'année. */
+export function dateLongue(date, langue = LANGUE) {
+  const objet = new Date(`${date}T12:00:00`);
+  const memeAnnee = objet.getFullYear() === new Date().getFullYear();
+  return formateurDate(
+    { weekday: 'long', day: 'numeric', month: 'long', ...(memeAnnee ? {} : { year: 'numeric' }) },
+    langue,
+  ).format(objet);
+}
+
 /**
  * @returns {{ niveau: 'aucune'|'retard'|'aujourdhui'|'bientot'|'plusTard', libelle: string|null }}
  */

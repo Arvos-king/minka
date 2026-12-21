@@ -7,6 +7,9 @@ export const tasksApi = {
   toggleSubtask: (id, subtaskId, done) =>
     api.patch(`/tasks/items/${id}/subtasks/${subtaskId}`, { done }),
   remove: (id) => api.delete(`/tasks/items/${id}`),
+  restore: (id) => api.post(`/tasks/items/${id}/restore`),
+  /** @param {number[]} ids  vide = revenir au tri par date */
+  reorder: (listId, ids) => api.put('/tasks/order', { listId, ids }),
   /** @param {{ listId?: number|'none', assigneeId?: number }} cible */
   purgeCompleted: (cible) => {
     const requete = new URLSearchParams(cible).toString();

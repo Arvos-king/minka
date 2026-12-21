@@ -18,6 +18,8 @@ function toPublicTask(row, subtasks = []) {
     completedAt: row.completed_at,
     listId: row.list_id,
     flagged: row.flagged === 1,
+    anchorOn: row.anchor_on,
+    position: row.position,
     subtasks,
   };
 }
@@ -45,18 +47,23 @@ export function listTasks(status) {
   if (status === 'pending') {
     return avecSousTaches(
       stmt(
-        'SELECT * FROM tasks WHERE done = 0 ORDER BY due_on IS NULL, due_on, created_at, id',
+        `SELECT * FROM tasks WHERE done = 0 AND deleted_at IS NULL
+         ORDER BY due_on IS NULL, due_on, created_at, id`,
       ).all(),
     );
   }
   if (status === 'done') {
     return avecSousTaches(
-      stmt('SELECT * FROM tasks WHERE done = 1 ORDER BY completed_at DESC, id DESC').all(),
+      stmt(
+        `SELECT * FROM tasks WHERE done = 1 AND deleted_at IS NULL
+         ORDER BY completed_at DESC, id DESC`,
+      ).all(),
     );
   }
   return avecSousTaches(
     stmt(`
       SELECT * FROM tasks
+      WHERE deleted_at IS NULL
       ORDER BY done,
                CASE WHEN done = 0 THEN due_on IS NULL END,
                CASE WHEN done = 0 THEN due_on END,
@@ -67,7 +74,7 @@ export function listTasks(status) {
 }
 
 export function getTask(id) {
-  const row = stmt('SELECT * FROM tasks WHERE id = ?').get(id);
+  const row = stmt('SELECT * FROM tasks WHERE id = ? AND deleted_at IS NULL').get(id);
   if (!row) return null;
   return toPublicTask(
     row,
@@ -83,6 +90,7 @@ export function countTasks() {
       SUM(CASE WHEN done = 0 THEN 1 ELSE 0 END) AS pending,
       SUM(CASE WHEN done = 1 THEN 1 ELSE 0 END) AS done
     FROM tasks
+    WHERE deleted_at IS NULL
   `).get();
   return { pending: row.pending ?? 0, done: row.done ?? 0 };
 }
@@ -100,15 +108,16 @@ function enregistrerSousTaches(taskId, subtasks) {
     stmt('SELECT id FROM subtasks WHERE task_id = ?').all(taskId).map((row) => row.id),
   );
 
-  subtasks.forEach(({ id, title }, position) => {
+  subtasks.forEach(({ id, title, done }, position) => {
+    const coche = done === undefined ? null : Number(done);
     if (restantes.delete(id)) {
-      stmt('UPDATE subtasks SET title = ?, position = ? WHERE id = ?').run(title, position, id);
+      stmt(`
+        UPDATE subtasks SET title = ?, position = ?, done = COALESCE(?, done) WHERE id = ?
+      `).run(title, position, coche, id);
     } else {
-      stmt('INSERT INTO subtasks (task_id, title, position) VALUES (?, ?, ?)').run(
-        taskId,
-        title,
-        position,
-      );
+      stmt(`
+        INSERT INTO subtasks (task_id, title, position, done) VALUES (?, ?, ?, COALESCE(?, 0))
+      `).run(taskId, title, position, coche);
     }
   });
 
@@ -140,11 +149,34 @@ export function createTask({ subtasks = [], ...task }, userId) {
 const COLONNES = {
   title: 'title',
   dueOn: 'due_on',
+  anchorOn: 'anchor_on',
   recurrence: 'recurrence',
   assigneeId: 'assignee_id',
   note: 'note',
   listId: 'list_id',
 };
+
+const plusTardive = (a, b) => (a > b ? a : b);
+
+/**
+ * Échéance suivante d'une tâche qu'on vient de cocher.
+ *
+ * On compte depuis l'origine, mais on cherche au-delà de l'échéance en cours :
+ * le loyer du 31, dû le 28 février et payé le 10, revient le 31 mars, et non le
+ * 28 février qu'on vient de régler.
+ *
+ * L'origine n'est retenue que pour les fins de mois, seules à dériver. Ailleurs
+ * l'échéance suffit, et une tâche quotidienne ancrée à jamais finirait par
+ * dépasser `PERIODES_MAX`.
+ */
+export function replanifier({ dueOn, anchorOn, recurrence }, aujourdhui) {
+  const origine = anchorOn ?? dueOn;
+  const auJour = recurrence === 'daily' || recurrence === 'weekly';
+  return {
+    dueOn: prochaineEcheance(origine, recurrence, plusTardive(aujourdhui, dueOn)),
+    anchorOn: !auJour && Number(origine.slice(8)) > 28 ? origine : null,
+  };
+}
 
 /**
  * @returns {{ task: object, rescheduled: boolean }}
@@ -152,8 +184,18 @@ const COLONNES = {
  *   un tour au lieu d'être terminée. L'interface s'en sert pour l'annoncer,
  *   sans quoi la tâche semblerait n'avoir pas réagi.
  */
-export function updateTask(id, fields) {
+export function updateTask(id, changements) {
   const actuelle = getTask(id);
+  const change = (champ) =>
+    changements[champ] !== undefined && changements[champ] !== actuelle[champ];
+
+  const fields = { ...changements };
+  // Une échéance ou un rythme choisis à la main redéfinissent l'origine — sauf
+  // report, où l'interface l'envoie elle-même.
+  if (fields.anchorOn === undefined && (change('dueOn') || change('recurrence'))) {
+    fields.anchorOn = null;
+  }
+
   const assignments = [];
   const values = [];
 
@@ -171,16 +213,24 @@ export function updateTask(id, fields) {
     values.push(fields.flagged ? 1 : 0);
   }
 
+  // Son rang ne voulait dire quelque chose que dans la liste qu'elle quitte.
+  if (change('listId')) assignments.push('position = NULL');
+
   let rescheduled = false;
 
   if (fields.done !== undefined) {
-    const recurrence = fields.recurrence !== undefined ? fields.recurrence : actuelle.recurrence;
-    const dueOn = fields.dueOn !== undefined ? fields.dueOn : actuelle.dueOn;
+    const resultante = { ...actuelle, ...fields };
 
-    if (fields.done && recurrence && dueOn) {
+    if (fields.done && resultante.recurrence && resultante.dueOn) {
       // Une tâche qui revient ne se termine pas : elle se replanifie.
-      assignments.push('done = 0', 'due_on = ?', "completed_at = datetime('now')");
-      values.push(prochaineEcheance(dueOn, recurrence));
+      const suite = replanifier(resultante, new Date().toISOString().slice(0, 10));
+      assignments.push(
+        'done = 0',
+        'due_on = ?',
+        'anchor_on = ?',
+        "completed_at = datetime('now')",
+      );
+      values.push(suite.dueOn, suite.anchorOn);
       rescheduled = true;
     } else if (fields.done) {
       assignments.push('done = 1', "completed_at = datetime('now')");
@@ -202,8 +252,35 @@ export function updateTask(id, fields) {
   })();
 }
 
+/**
+ * Met la tâche de côté. Les suppressions de plus d'un jour deviennent
+ * définitives au passage : pas besoin d'une tâche de fond pour si peu.
+ */
 export function deleteTask(id) {
-  return stmt('DELETE FROM tasks WHERE id = ?').run(id).changes;
+  stmt("DELETE FROM tasks WHERE deleted_at < datetime('now', '-1 day')").run();
+  return stmt(
+    "UPDATE tasks SET deleted_at = datetime('now') WHERE id = ? AND deleted_at IS NULL",
+  ).run(id).changes;
+}
+
+export function restoreTask(id) {
+  return stmt(
+    'UPDATE tasks SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL',
+  ).run(id).changes;
+}
+
+/**
+ * Range une liste dans l'ordre donné. Les tâches absentes de `ids` — ajoutées
+ * par l'autre pendant qu'on rangeait — perdent leur rang et passent à la fin.
+ */
+export function reorderTasks(listId, ids) {
+  db.transaction(() => {
+    // `IS` et non `=` : il compare aussi NULL, les tâches sans liste.
+    stmt('UPDATE tasks SET position = NULL WHERE list_id IS ?').run(listId);
+    ids.forEach((id, position) => {
+      stmt('UPDATE tasks SET position = ? WHERE id = ? AND list_id IS ?').run(position, id, listId);
+    });
+  })();
 }
 
 /**
@@ -212,7 +289,7 @@ export function deleteTask(id) {
  * @param {{ listId?: number|'none', assigneeId?: number }} [cible]
  */
 export function deleteCompleted({ listId, assigneeId } = {}) {
-  const conditions = ['done = 1'];
+  const conditions = ['done = 1', 'deleted_at IS NULL'];
   const values = [];
 
   if (listId === 'none') {

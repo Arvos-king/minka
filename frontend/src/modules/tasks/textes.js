@@ -5,6 +5,28 @@ export const TEXTES = {
     module: { label: 'Tâches', description: 'Ce qu’il reste à faire' },
 
     revient: (titre, date) => `« ${titre} » revient le ${date}.`,
+    faite: (titre) => `« ${titre} » est faite.`,
+    supprimee: (titre) => `« ${titre} » est supprimée.`,
+    reportee: (titre, date) => `« ${titre} » est reportée au ${date}.`,
+
+    ajout: { details: 'Détails' },
+
+    actions: {
+      demain: 'Demain',
+      unJour: '+ 1 jour',
+      drapeau: 'Drapeau',
+      sansDrapeau: 'Retirer',
+      supprimer: 'Supprimer',
+    },
+
+    rangement: {
+      reordonner: 'Réordonner',
+      aide: 'Glisse une tâche par ses six points pour la déplacer.',
+      deplacer: (titre) => `Déplacer ${titre}`,
+      terminer: 'Terminé',
+      parDate: 'Trier par date',
+    },
+
     rienAFaire: 'Rien à faire',
     aFaire: (n) => `${n} tâche${n > 1 ? 's' : ''} à faire`,
     rienPourCettePersonne: 'Rien pour cette personne',
@@ -108,6 +130,28 @@ export const TEXTES = {
     module: { label: 'Tasks', description: 'What is left to do' },
 
     revient: (titre, date) => `“${titre}” comes back on ${date}.`,
+    faite: (titre) => `“${titre}” is done.`,
+    supprimee: (titre) => `“${titre}” is deleted.`,
+    reportee: (titre, date) => `“${titre}” is moved to ${date}.`,
+
+    ajout: { details: 'Details' },
+
+    actions: {
+      demain: 'Tomorrow',
+      unJour: '+1 day',
+      drapeau: 'Flag',
+      sansDrapeau: 'Unflag',
+      supprimer: 'Delete',
+    },
+
+    rangement: {
+      reordonner: 'Reorder',
+      aide: 'Drag a task by its six dots to move it.',
+      deplacer: (titre) => `Move ${titre}`,
+      terminer: 'Done',
+      parDate: 'Sort by date',
+    },
+
     rienAFaire: 'Nothing to do',
     aFaire: (n) => `${n} task${n > 1 ? 's' : ''} to do`,
     rienPourCettePersonne: 'Nothing for this person',
