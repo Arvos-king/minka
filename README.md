@@ -775,7 +775,10 @@ mesures, idées de cadeaux, consignes pour la nounou.
 - une note épinglée reste en tête de liste ;
 - les autres suivent, de la plus récemment modifiée à la plus ancienne ;
 - une note est un **texte** ou une **liste à cocher**, et passe de l'un à
-  l'autre par le bouton de l'en-tête, sans perdre les coches.
+  l'autre par le bouton de l'en-tête, sans perdre les coches ;
+- la **recherche** fouille titres, textes et lignes de liste, sans accents ni
+  casse, et montre la ligne trouvée. Elle se fait dans le navigateur, donc aussi
+  hors ligne : le code du portail se cherche devant le portail.
 
 **Les listes** ont deux niveaux, éléments et sous-éléments.
 
@@ -796,6 +799,21 @@ Ce ne sont pas des tâches : ni date, ni personne, ni répétition. Une liste se
 Tâches à *faire quelque chose à temps*. Une ligne qui réclame une échéance a sa
 place là-bas.
 
+**La corbeille.** Une note supprimée y reste **trente jours**, puis s'efface. La
+suppression ne demande donc plus de confirmation : l'écran propose d'annuler
+pendant huit secondes, et la corbeille, en bas de la liste, fait le reste.
+Effacer définitivement, en revanche, se confirme. La purge se fait au démarrage
+de l'API et à chaque suppression, sans planificateur ; entre-temps, une note
+échue n'est plus montrée.
+
+**Les notes privées.** Le cadenas, dans l'en-tête de l'éditeur, réserve une note
+à son auteur : liste, recherche, corbeille, l'autre ne la voit nulle part, et
+l'API lui répond comme si elle n'existait pas. Seul l'auteur tient le cadenas —
+sans quoi chacun pourrait retirer à l'autre une note qu'il a écrite.
+
+C'est de la discrétion entre comptes, pas du chiffrement : qui administre le
+serveur peut lire la base et ses sauvegardes.
+
 | Route | Effet |
 | --- | --- |
 | `GET /api/notes/items` | Liste, épinglées d'abord |
@@ -803,7 +821,11 @@ place là-bas.
 | `GET /api/notes/items/:id` | Une note — sert à retrouver la version courante après un conflit |
 | `PATCH /api/notes/items/:id` | Modification — voir ci-dessous |
 | `PATCH /api/notes/items/:id/checks` | Cocher ou décocher des lignes |
-| `DELETE /api/notes/items/:id` | Suppression |
+| `DELETE /api/notes/items/:id` | Mise à la corbeille |
+| `GET /api/notes/trash` | La corbeille, la dernière supprimée d'abord |
+| `POST /api/notes/trash/:id/restore` | Restaurer |
+| `DELETE /api/notes/trash/:id` | Effacer définitivement |
+| `DELETE /api/notes/trash` | Vider la corbeille — sauf les notes privées de l'autre |
 
 **Écrire à deux sur la même note.** C'est le seul endroit de l'application où
 l'on peut se marcher dessus : ailleurs, chacun coche sa ligne. Une note porte
@@ -817,7 +839,7 @@ résolution, et une sauvegarde automatique va plus vite que cela — deux
 écritures rapprochées porteraient la même heure et le conflit passerait
 inaperçu.
 
-**La version ne garde que le texte.** Épingler n'est pas modifier : compter ce
+**La version ne garde que le texte.** Épingler ou rendre privée n'est pas modifier : compter ce
 geste ferait échouer la sauvegarde de celui qui écrit au même moment, et
 afficherait « modifiée à l'instant » sur une note qu'on vient seulement de
 ranger.
@@ -885,6 +907,10 @@ et renvoyer à l'écran de connexion couperait l'accès aux données déjà en c
 exactement au moment où elles servent. Seule une réponse `401` du serveur, donc
 une session réellement terminée, ramène à la connexion. Le cookie reste exigé
 dès qu'un appel repart.
+
+Le cache se vide à chaque connexion et déconnexion : il ne sait pas à qui il
+répond, et resservirait à l'un les notes privées de l'autre sur un appareil
+partagé.
 
 Les routes `/api/auth/` ne sont jamais mises en cache : un jeton périmé resservi
 ferait croire à une connexion valide.
@@ -1628,6 +1654,9 @@ exactes les routes des modules, et `/recettes/12` retomberait sur l'accueil.
       ([README.en.md](README.en.md)).
 - [x] **Listes à cocher dans les notes** : deux niveaux, lignes à glisser,
       passage du texte à la liste, et cases cochées à deux sans conflit.
+- [x] **Notes : recherche, corbeille et notes privées** : trouver hors ligne,
+      revenir sur une suppression pendant trente jours, et garder un cadeau
+      secret.
 
 Pistes pour la suite : chaque nouveau module suit le mode d'emploi ci-dessus.
 Côté hors ligne, l'étape suivante serait la **file d'écriture** :

@@ -1,6 +1,6 @@
 import { extrait, libelleModification, titreAffiche } from '../apercu.js';
 import { apercuListe } from '../liste.js';
-import { PinIcon } from '../NotesIcon.jsx';
+import { CadenasIcon, PinIcon } from '../NotesIcon.jsx';
 import { T } from '../textes.js';
 
 /**
@@ -36,8 +36,11 @@ function ApercuListe({ note }) {
  * Toucher la carte ouvre l'éditeur ; la punaise reste à part, comme la
  * corbeille d'un article de courses — viser « épingler » ne doit pas ouvrir la
  * note par mégarde.
+ *
+ * @param {string[]} [p.passages]  les lignes trouvées par la recherche ; elles
+ *   prennent la place de l'aperçu, qui ne dirait pas pourquoi la note est là
  */
-export function NoteCard({ note, onOuvrir, onEpingler }) {
+export function NoteCard({ note, passages = [], onOuvrir, onEpingler }) {
   const titre = titreAffiche(note);
   const listeRemplie = note.kind === 'list' && note.lines.length > 0;
   // Une liste sans titre se passe d'en-tête : sa première ligne suit, avec sa case.
@@ -63,13 +66,27 @@ export function NoteCard({ note, onOuvrir, onEpingler }) {
           </span>
         )}
 
-        {listeRemplie && <ApercuListe note={note} />}
+        {passages.map((passage, rang) => (
+          <span key={rang} className="mt-0.5 block text-sm break-words text-sand-600">
+            {passage}
+          </span>
+        ))}
 
-        {apercu !== '' && (
+        {passages.length === 0 && listeRemplie && <ApercuListe note={note} />}
+
+        {passages.length === 0 && apercu !== '' && (
           <span className="mt-0.5 block truncate text-sm text-sand-500">{apercu}</span>
         )}
 
         <span className="mt-1 block text-xs text-sand-400">
+          {note.private && (
+            <CadenasIcon
+              className="mr-1 inline size-3.5 align-[-2px]"
+              role="img"
+              aria-hidden="false"
+              aria-label={T.privee}
+            />
+          )}
           {quand}
           {note.updatedByName && ` · ${note.updatedByName}`}
         </span>

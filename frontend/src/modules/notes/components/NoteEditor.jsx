@@ -4,7 +4,7 @@ import { ArrowLeftIcon, TrashIcon } from '../../../components/icons.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { T as SOCLE } from '../../../textes.js';
 import { lignesEnTexte, texteEnLignes } from '../liste.js';
-import { ListeIcon, PinIcon, TexteIcon } from '../NotesIcon.jsx';
+import { CadenasIcon, ListeIcon, PinIcon, TexteIcon } from '../NotesIcon.jsx';
 import { T } from '../textes.js';
 import { useEdition } from '../useEdition.js';
 import { ListeEditor } from './ListeEditor.jsx';
@@ -37,9 +37,11 @@ export function NoteEditor({ note, onEnregistree, onEpingler, onSupprimer, onClo
   } = useEdition(note, onEnregistree);
   const { title, body, lines } = contenu;
   const enListe = contenu.kind === 'list';
+  const privee = contenu.private;
+  // Seul l'auteur tient le cadenas : l'autre retirerait sinon la note à qui l'a écrite.
+  const cadenas = !note.id || note.mine;
 
   const [pinned, setPinned] = useState(note.pinned ?? false);
-  const [confirmationSuppression, setConfirmationSuppression] = useState(false);
 
   const champCorps = useRef(null);
   const champTitre = useRef(null);
@@ -66,6 +68,13 @@ export function NoteEditor({ note, onEnregistree, onEpingler, onSupprimer, onClo
     window.addEventListener('keydown', surTouche);
     return () => window.removeEventListener('keydown', surTouche);
   }, [fermer]);
+
+  /** À la corbeille, derniers mots compris : ils doivent s'y retrouver. */
+  async function supprimer() {
+    if (etat !== 'conflit' && !(await enregistrer())) return;
+    await onSupprimer(id);
+    onClose();
+  }
 
   function basculerEpingle() {
     setPinned((precedent) => !precedent);
@@ -103,6 +112,19 @@ export function NoteEditor({ note, onEnregistree, onEpingler, onSupprimer, onClo
           <p className="flex-1 truncate text-sm text-white" role="status">
             {INDICATEURS[etat] ?? ''}
           </p>
+
+          {cadenas && (
+            <button
+              type="button"
+              onClick={() => modifier((c) => ({ ...c, private: !c.private }), { aussitot: true })}
+              aria-pressed={privee}
+              aria-label={privee ? T.editeur.partager : T.editeur.rendrePrivee}
+              title={privee ? T.editeur.partager : T.editeur.rendrePrivee}
+              className="grid size-11 place-items-center rounded-full transition-colors hover:bg-white/10 focus-visible:outline-white active:bg-white/20"
+            >
+              <CadenasIcon className="size-5" ouvert={!privee} />
+            </button>
+          )}
 
           <button
             type="button"
@@ -158,6 +180,13 @@ export function NoteEditor({ note, onEnregistree, onEpingler, onSupprimer, onClo
         data-defilement
         className="mx-auto flex w-full max-w-2xl flex-1 flex-col overflow-y-auto px-4 pt-4"
       >
+        {privee && (
+          <p className="mb-2 flex shrink-0 items-center gap-1.5 text-sm text-sand-500">
+            <CadenasIcon className="size-4" />
+            {T.privee}
+          </p>
+        )}
+
         <input
           ref={champTitre}
           value={title}
@@ -202,33 +231,12 @@ export function NoteEditor({ note, onEnregistree, onEpingler, onSupprimer, onClo
 
         {id !== null && (
           <div className="pb-safe shrink-0 py-4">
-            {confirmationSuppression ? (
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="danger"
-                  onClick={() => {
-                    onSupprimer(id);
-                    onClose();
-                  }}
-                >
-                  {T.editeur.supprimerLaNote}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setConfirmationSuppression(false)}>
-                  {SOCLE.commun.annuler}
-                </Button>
-              </div>
-            ) : (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setConfirmationSuppression(true)}
-                className="text-danger"
-              >
-                <TrashIcon className="size-4" />
-                {SOCLE.commun.supprimer}
-              </Button>
-            )}
+            {/* Sans confirmation : la note part à la corbeille, et l'écran des
+                notes propose aussitôt d'annuler. */}
+            <Button size="sm" variant="ghost" onClick={supprimer} className="text-danger">
+              <TrashIcon className="size-4" />
+              {SOCLE.commun.supprimer}
+            </Button>
           </div>
         )}
       </div>

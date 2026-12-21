@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import { api } from '../lib/apiClient.js';
+import { oublierReponses } from '../lib/reseau.js';
 
 const AuthContext = createContext(null);
 
@@ -100,6 +101,7 @@ export function AuthProvider({ children }) {
       // Un 401 est une réponse, pas un silence : la session est bel et bien
       // terminée, l'identité retenue n'a plus lieu d'être.
       oublierUtilisateur();
+      oublierReponses();
       setUser(null);
       setStatus('anonymous');
     };
@@ -109,6 +111,9 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (username, password) => {
     const data = await api.post('/auth/login', { username, password }, { allowAnonymous: true });
+    // Avant d'afficher quoi que ce soit : la session précédente a pu finir sans
+    // passer par « Se déconnecter ».
+    await oublierReponses();
     setUser(data.user);
     retenirUtilisateur(data.user);
     setStatus('authenticated');
@@ -123,6 +128,7 @@ export function AuthProvider({ children }) {
       // L'identité retenue part avec, sans quoi le prochain démarrage hors
       // ligne rouvrirait une session dont on vient de sortir.
       oublierUtilisateur();
+      await oublierReponses();
       setUser(null);
       setStatus('anonymous');
     }

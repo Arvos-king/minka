@@ -5,13 +5,13 @@ import { useCollection } from '../../lib/useCollection.js';
 import { notesApi } from './api.js';
 
 /**
- * État des notes partagées.
+ * État des notes : celles du foyer, et les miennes.
  *
  * L'épinglage et la suppression passent par `useCollection`, comme partout
  * ailleurs. **La saisie du texte, elle, échappe à ce cycle** : l'éditeur
  * enregistre tout seul, par petites touches, et gère son propre conflit de
- * version (voir `useEdition`). Il prévient ici quand une note a changé, pour que la liste derrière
- * lui reste juste.
+ * version (voir `useEdition`). Il prévient ici quand une note a changé, pour que
+ * la liste derrière lui reste juste.
  */
 export function useNotes() {
   const charger = useCallback(async () => {
@@ -27,6 +27,7 @@ export function useNotes() {
     refresh,
     modifier,
     retirer,
+    signalerErreur,
     setElements,
   } = useCollection(charger);
 
@@ -41,9 +42,23 @@ export function useNotes() {
     [modifier],
   );
 
+  /** Met à la corbeille. Rend `undefined` si le serveur a refusé. */
   const supprimer = useCallback(
     (note) => retirer(note, () => notesApi.remove(note.id)),
     [retirer],
+  );
+
+  /** Revient sur une suppression ; le serveur sait à quel rang remettre la note. */
+  const restaurer = useCallback(
+    async (id) => {
+      try {
+        await notesApi.restore(id);
+        await refresh({ silent: true });
+      } catch (erreur) {
+        signalerErreur(erreur.message);
+      }
+    },
+    [refresh, signalerErreur],
   );
 
   /** L'éditeur vient d'enregistrer : la liste doit le refléter sans recharger. */
@@ -59,12 +74,12 @@ export function useNotes() {
   );
 
   /**
-   * L'éditeur se referme : on recharge en silence.
+   * L'éditeur ou la corbeille a fini : on recharge en silence.
    *
    * Le classement — épinglées d'abord, puis les plus récemment modifiées —
    * appartient au serveur, et une note qu'on vient d'éditer a changé de rang.
    */
-  const editionTerminee = useCallback(() => refresh({ silent: true }), [refresh]);
+  const recharger = useCallback(() => refresh({ silent: true }), [refresh]);
 
   return {
     notes,
@@ -73,7 +88,8 @@ export function useNotes() {
     dismissError,
     epingler,
     supprimer,
+    restaurer,
     noteEnregistree,
-    editionTerminee,
+    recharger,
   };
 }

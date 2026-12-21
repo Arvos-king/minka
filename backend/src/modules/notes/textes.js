@@ -4,6 +4,7 @@ export const TEXTES = {
   fr: {
     introuvable: "Cette note n'existe plus.",
     conflit: 'Cette note a été modifiée entre-temps.',
+    pasLAuteur: 'Seul son auteur peut rendre une note privée.',
     devenueListe: 'Cette note est maintenant une liste : recharge la page pour la modifier.',
 
     schemas: {
@@ -17,6 +18,7 @@ export const TEXTES = {
   en: {
     introuvable: 'This note no longer exists.',
     conflit: 'This note was changed in the meantime.',
+    pasLAuteur: 'Only its author can make a note private.',
     devenueListe: 'This note is now a list: reload the page to edit it.',
 
     schemas: {

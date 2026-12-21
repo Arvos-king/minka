@@ -73,6 +73,16 @@ export function CroixIcon(props) {
   );
 }
 
+/** Fermé : visible de son seul auteur. Ouvert : de tout le foyer. */
+export function CadenasIcon({ ouvert = false, ...props }) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="5" y="11" width="14" height="9.5" rx="1.75" />
+      <path d={ouvert ? 'M8 11V7.5a4 4 0 0 1 7.6-1.75' : 'M8 11V7.5a4 4 0 0 1 8 0V11'} />
+    </svg>
+  );
+}
+
 /** Une ligne qu'on pousse sous l'autre, ou qu'on en ressort. */
 export function NiveauIcon({ versLaGauche = false, ...props }) {
   return (

@@ -57,6 +57,11 @@ export function estVide(note) {
   );
 }
 
+/** Jours avant qu'une note de la corbeille ne s'efface, le dernier compris. */
+export function joursRestants(echeance, maintenant = Date.now()) {
+  return Math.max(1, Math.ceil((Date.parse(echeance) - maintenant) / 86_400_000));
+}
+
 const FORMAT_DATE = { day: 'numeric', month: 'long' };
 const FORMAT_DATE_AVEC_ANNEE = { ...FORMAT_DATE, year: 'numeric' };
 

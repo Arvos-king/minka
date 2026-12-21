@@ -19,6 +19,7 @@ const DELAI_REPRISE = 5000;
 /** Ce que l'éditeur montre d'une note : une liste a toujours une ligne où écrire. */
 const enContenu = (note) => ({
   title: note.title ?? '',
+  private: note.private ?? false,
   kind: note.kind ?? 'text',
   body: note.body ?? '',
   lines: note.lines?.length > 0 ? note.lines : [nouvelleLigne()],
@@ -100,6 +101,16 @@ export function useEdition(note, onEnregistree) {
       while (!conflit.current) {
         const connue = serveur.current;
         const envoi = enEnvoi(local.current);
+        const { private: privee } = local.current;
+
+        // Avant le texte : ce qu'on tape après avoir fermé le cadenas ne doit
+        // pas passer, même un instant, sous les yeux de l'autre.
+        if (connue !== null && connue.private !== privee) {
+          annoncer();
+          const { note: recue } = await notesApi.update(connue.id, { private: privee });
+          retenir(recue, { ...connue, private: privee });
+          continue;
+        }
 
         if (connue === null || !memeTexte(envoi, connue)) {
           // Ouvrir l'éditeur puis se raviser ne doit rien laisser derrière soi.
@@ -109,7 +120,7 @@ export function useEdition(note, onEnregistree) {
           try {
             const { note: recue } =
               connue === null
-                ? await notesApi.create(envoi)
+                ? await notesApi.create({ ...envoi, private: privee })
                 : await notesApi.update(connue.id, { ...envoi, expectedVersion: connue.version });
 
             // Les cases des lignes déjà connues ne sont pas parties avec le texte.
@@ -198,8 +209,8 @@ export function useEdition(note, onEnregistree) {
   /**
    * @param {(contenu: object) => object} changement
    * @param {object} [options]
-   * @param {boolean} [options.aussitot]  pour une case : on coche puis on range
-   *   le téléphone, il n'y a pas de fin de frappe à attendre.
+   * @param {boolean} [options.aussitot]  pour une case ou le cadenas : on touche
+   *   puis on range le téléphone, il n'y a pas de fin de frappe à attendre.
    */
   const modifier = useCallback(
     (changement, { aussitot = false } = {}) => {
@@ -236,7 +247,9 @@ export function useEdition(note, onEnregistree) {
     const { note: courante } = reponse;
     const { cochees, decochees } = casesAEnvoyer(courante.lines, serveur.current.lines);
     const inchangee =
-      memeTexte(courante, serveur.current) && cochees.length + decochees.length === 0;
+      memeTexte(courante, serveur.current) &&
+      courante.private === serveur.current.private &&
+      cochees.length + decochees.length === 0;
 
     retenir(courante);
     // Rien de neuf : on ne touche à rien, une ligne vide attend peut-être.

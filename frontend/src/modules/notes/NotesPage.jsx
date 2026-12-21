@@ -1,12 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { PlusIcon } from '../../components/icons.jsx';
+import { PlusIcon, TrashIcon } from '../../components/icons.jsx';
+import { Button } from '../../components/ui/Button.jsx';
 import { T as SOCLE } from '../../textes.js';
+import { Corbeille } from './components/Corbeille.jsx';
 import { NoteCard } from './components/NoteCard.jsx';
 import { NoteEditor } from './components/NoteEditor.jsx';
 import { ListeIcon, NotesIcon } from './NotesIcon.jsx';
+import { chercherNotes } from './recherche.js';
 import { T } from './textes.js';
 import { useNotes } from './useNotes.js';
+
+/** Le temps de s'apercevoir qu'on n'a pas supprimé la bonne. */
+const DUREE_ANNULATION = 8000;
 
 export function NotesPage() {
   const {
@@ -16,12 +22,25 @@ export function NotesPage() {
     dismissError,
     epingler,
     supprimer,
+    restaurer,
     noteEnregistree,
-    editionTerminee,
+    recharger,
   } = useNotes();
 
   // `{ kind }` = note vierge, un objet = note existante, `null` = éditeur fermé.
   const [edition, setEdition] = useState(null);
+  const [corbeilleOuverte, setCorbeilleOuverte] = useState(false);
+  const [terme, setTerme] = useState('');
+  const [supprimee, setSupprimee] = useState(null); // la note qu'on peut encore rappeler
+
+  useEffect(() => {
+    if (supprimee === null) return undefined;
+    const minuteur = setTimeout(() => setSupprimee(null), DUREE_ANNULATION);
+    return () => clearTimeout(minuteur);
+  }, [supprimee]);
+
+  const enRecherche = notes.length > 0 && terme.trim() !== '';
+  const resultats = enRecherche ? chercherNotes(notes, terme) : [];
 
   const epinglees = notes.filter((note) => note.pinned);
   const autres = notes.filter((note) => !note.pinned);
@@ -50,6 +69,31 @@ export function NotesPage() {
               <p className="mt-1 text-sm text-sand-500">{T.aideVide}</p>
             </div>
           ) : (
+            <input
+              type="search"
+              value={terme}
+              onChange={(e) => setTerme(e.target.value)}
+              placeholder={T.chercher}
+              aria-label={T.chercher}
+              className="mb-4 min-h-12 w-full rounded-xl bg-surface px-4 ring-1 ring-sand-300 outline-none placeholder:text-sand-400 focus:ring-2 focus:ring-brand-600"
+            />
+          )}
+
+          {enRecherche && (
+            // Une seule suite : épinglées ou non, on cherche une note, pas un rang.
+            <section>
+              <p role="status" className="mb-2 text-sm font-medium text-sand-600">
+                {resultats.length === 0 ? T.rienTrouve : T.trouvees(resultats.length)}
+              </p>
+              <ul className="space-y-2">
+                {resultats.map(({ note, passages }) => (
+                  <NoteCard key={note.id} note={note} passages={passages} {...proprietes} />
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {!enRecherche && (
             <>
               {epinglees.length > 0 && (
                 <section className="mb-6">
@@ -74,9 +118,39 @@ export function NotesPage() {
                   </ul>
                 </section>
               )}
+
+              <button
+                type="button"
+                onClick={() => setCorbeilleOuverte(true)}
+                className="mt-6 flex min-h-11 items-center gap-2 text-sm font-medium text-sand-500"
+              >
+                <TrashIcon className="size-4" />
+                {T.corbeille.titre}
+              </button>
             </>
           )}
         </>
+      )}
+
+      {supprimee && (
+        // À gauche des boutons d'ajout, qui restent à portée.
+        <div className="bottom-onglets fixed inset-x-0 z-20 mb-4 pr-22 pl-3">
+          <div className="mx-auto flex max-w-2xl items-center gap-3 rounded-2xl bg-sand-900 px-4 py-3 text-fond shadow-lg">
+            <p role="status" className="min-w-0 flex-1 text-sm">
+              {T.miseALaCorbeille}
+            </p>
+            <Button
+              size="sm"
+              onClick={() => {
+                restaurer(supprimee);
+                setSupprimee(null);
+              }}
+              className="shrink-0"
+            >
+              {SOCLE.commun.annuler}
+            </Button>
+          </div>
+        </div>
       )}
 
       {/* La liste a son propre bouton, plus discret : une valise ou un
@@ -106,12 +180,19 @@ export function NotesPage() {
           note={edition}
           onEnregistree={noteEnregistree}
           onEpingler={(note) => epingler(notes.find((n) => n.id === note.id) ?? note)}
-          onSupprimer={(id) => supprimer(notes.find((n) => n.id === id) ?? { id })}
+          onSupprimer={async (id) => {
+            // Attendue : recharger la liste avant la réponse y remettrait la note.
+            if (await supprimer(notes.find((n) => n.id === id) ?? { id })) setSupprimee(id);
+          }}
           onClose={() => {
             setEdition(null);
-            editionTerminee();
+            recharger();
           }}
         />
+      )}
+
+      {corbeilleOuverte && (
+        <Corbeille onRestauree={recharger} onClose={() => setCorbeilleOuverte(false)} />
       )}
     </div>
   );

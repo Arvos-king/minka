@@ -15,6 +15,9 @@ const body = z.string().max(20_000, T.schemas.noteTropLongue);
 
 const pinned = z.boolean();
 
+/** `true` : visible de son seul auteur. */
+const isPrivate = z.boolean();
+
 /** Une note est un texte ou une liste à cocher, jamais les deux. */
 const kind = z.enum(['text', 'list']);
 
@@ -51,6 +54,7 @@ export const createNoteSchema = z.object({
   body: body.default(''),
   lines: lines.default([]),
   pinned: pinned.default(false),
+  private: isPrivate.default(false),
 });
 
 export const updateNoteSchema = z
@@ -60,6 +64,7 @@ export const updateNoteSchema = z
     body: body.optional(),
     lines: lines.optional(),
     pinned: pinned.optional(),
+    private: isPrivate.optional(),
     /**
      * Version que le client croit modifier.
      *

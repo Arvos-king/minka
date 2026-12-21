@@ -1,5 +1,9 @@
 /**
- * Accès aux notes partagées.
+ * Accès aux notes du foyer.
+ *
+ * Toute lecture demande **qui regarde** : une note privée n'existe que pour
+ * son auteur, et une note à la corbeille n'existe plus que là. Les deux règles
+ * tiennent dans `VISIBLE`, que chaque requête reprend.
  */
 
 import { db, stmt } from '../../db/index.js';
@@ -16,7 +20,7 @@ function toPublicLine(row) {
   return { id: row.id, text: row.text, checked: row.checked === 1, level: row.level };
 }
 
-function toPublicNote(row, lines) {
+function toPublicNote(row, lines, userId) {
   if (!row) return null;
   return {
     id: row.id,
@@ -25,28 +29,34 @@ function toPublicNote(row, lines) {
     body: row.body,
     lines: lines.map(toPublicLine),
     pinned: row.pinned === 1,
+    private: row.private === 1,
+    mine: row.created_by === userId,
     version: row.version,
     createdAt: enInstant(row.created_at),
     updatedAt: enInstant(row.updated_at),
     updatedBy: row.updated_by,
     updatedByName: row.updated_by_name ?? null,
+    // Le jour où la corbeille l'effacera ; `null` pour une note vivante.
+    expiresAt: enInstant(row.expires_at),
   };
 }
 
+/** Durée de la corbeille : un mois, le temps de s'apercevoir qu'il manque un code. */
+const CONSERVATION = '+30 days';
+
+const ACCESSIBLE = '(private = 0 OR created_by = :userId)';
+const VISIBLE = `deleted_at IS NULL AND ${ACCESSIBLE}`;
+const A_LA_CORBEILLE = `deleted_at IS NOT NULL AND ${ACCESSIBLE}`;
+
 /** Le nom de l'auteur vient d'une jointure : la liste l'affiche sans requête de plus. */
 const SELECTION = `
-  SELECT n.*, u.display_name AS updated_by_name
+  SELECT n.*, u.display_name AS updated_by_name,
+         datetime(n.deleted_at, '${CONSERVATION}') AS expires_at
   FROM notes n
   LEFT JOIN users u ON u.id = n.updated_by
 `;
 
-/**
- * Les épinglées d'abord, puis les plus récemment modifiées.
- *
- * `updated_at` plutôt que `created_at` : une note qu'on vient de compléter est
- * celle qu'on cherche, quelle que soit son ancienneté.
- */
-export function listNotes() {
+function lister(condition, ordre, userId) {
   // Toutes les lignes d'un coup, réparties ensuite : une requête par note en
   // ferait autant que de notes à chaque ouverture de l'écran.
   const parNote = new Map();
@@ -55,15 +65,27 @@ export function listNotes() {
     parNote.get(ligne.note_id).push(ligne);
   }
 
-  return stmt(`${SELECTION} ORDER BY n.pinned DESC, n.updated_at DESC, n.id DESC`)
-    .all()
-    .map((row) => toPublicNote(row, parNote.get(row.id) ?? []));
+  return stmt(`${SELECTION} WHERE ${condition} ORDER BY ${ordre}`)
+    .all({ userId })
+    .map((row) => toPublicNote(row, parNote.get(row.id) ?? [], userId));
 }
 
-export function getNote(id) {
+/**
+ * Les épinglées d'abord, puis les plus récemment modifiées.
+ *
+ * `updated_at` plutôt que `created_at` : une note qu'on vient de compléter est
+ * celle qu'on cherche, quelle que soit son ancienneté.
+ */
+export function listNotes(userId) {
+  return lister(VISIBLE, 'n.pinned DESC, n.updated_at DESC, n.id DESC', userId);
+}
+
+/** @returns {object|null} `null` si la note n'existe pas **pour cette personne**. */
+export function getNote(id, userId) {
   return toPublicNote(
-    stmt(`${SELECTION} WHERE n.id = ?`).get(id),
+    stmt(`${SELECTION} WHERE n.id = :id AND ${VISIBLE}`).get({ id, userId }),
     stmt('SELECT * FROM note_lines WHERE note_id = ? ORDER BY position').all(id),
+    userId,
   );
 }
 
@@ -99,20 +121,28 @@ function ecrireLignes(noteId, lines) {
   });
 }
 
-export function createNote({ title, kind, body, lines, pinned }, userId) {
+export function createNote(note, userId) {
+  const { title, kind, body, lines, pinned } = note;
   const enListe = kind === 'list';
 
   const id = db.transaction(() => {
     const { lastInsertRowid } = stmt(`
-      INSERT INTO notes (title, kind, body, pinned, created_by, updated_by)
-      VALUES (:title, :kind, :body, :pinned, :userId, :userId)
-    `).run({ title, kind, body: enListe ? '' : body, pinned: pinned ? 1 : 0, userId });
+      INSERT INTO notes (title, kind, body, pinned, private, created_by, updated_by)
+      VALUES (:title, :kind, :body, :pinned, :prive, :userId, :userId)
+    `).run({
+      title,
+      kind,
+      body: enListe ? '' : body,
+      pinned: pinned ? 1 : 0,
+      prive: note.private ? 1 : 0,
+      userId,
+    });
 
     if (enListe) ecrireLignes(lastInsertRowid, lines);
     return lastInsertRowid;
   })();
 
-  return getNote(id);
+  return getNote(id, userId);
 }
 
 const COLONNES = {
@@ -150,15 +180,17 @@ export function updateNote(id, fields, { userId, versionAttendue }) {
       values.push(fields[champ]);
     }
   }
-  if (fields.pinned !== undefined) {
-    assignments.push('pinned = ?');
-    values.push(fields.pinned ? 1 : 0);
+  for (const drapeau of ['pinned', 'private']) {
+    if (fields[drapeau] !== undefined) {
+      assignments.push(`${drapeau} = ?`);
+      values.push(fields[drapeau] ? 1 : 0);
+    }
   }
 
   /*
    * La version ne garde que le texte, et l'horodatage ne date que lui.
    *
-   * Épingler n'est pas modifier : compter ce geste ferait échouer la
+   * Épingler ou rendre privée n'est pas modifier : compter ce geste ferait échouer la
    * sauvegarde automatique de celui qui écrit au même moment — un conflit
    * annoncé alors que personne n'a touché à une lettre — et afficherait
    * « modifiée à l'instant » sur une note qu'on vient seulement de ranger.
@@ -182,13 +214,15 @@ export function updateNote(id, fields, { userId, versionAttendue }) {
   if (versionAttendue !== undefined) values.push(versionAttendue);
 
   return db.transaction(() => {
+    if (!getNote(id, userId)) return null;
+
     const modifiees = stmt(
       `UPDATE notes SET ${assignments.join(', ')} WHERE id = ?${conditionVersion}`,
     ).run(...values).changes;
     if (modifiees === 0) return null;
 
     if (fields.lines !== undefined) ecrireLignes(id, fields.lines);
-    return getNote(id);
+    return getNote(id, userId);
   })();
 }
 
@@ -201,7 +235,9 @@ export function updateNote(id, fields, { userId, versionAttendue }) {
  *
  * @returns {object|null} la note à jour, `null` si elle n'existe plus.
  */
-export function checkLines(id, lineIds, checked) {
+export function checkLines(id, lineIds, checked, userId) {
+  if (!getNote(id, userId)) return null;
+
   db.transaction(() => {
     for (const lineId of lineIds) {
       stmt('UPDATE note_lines SET checked = ? WHERE note_id = ? AND id = ?').run(
@@ -212,9 +248,51 @@ export function checkLines(id, lineIds, checked) {
     }
   })();
 
-  return getNote(id);
+  return getNote(id, userId);
 }
 
-export function deleteNote(id) {
-  return stmt('DELETE FROM notes WHERE id = ?').run(id).changes;
+// --- Corbeille ---------------------------------------------------------------
+
+/**
+ * Met une note à la corbeille. Chaque passage en profite pour effacer ce qui a
+ * fait son temps, comme le démarrage de l'API : pas besoin d'un planificateur.
+ */
+export function trashNote(id, userId) {
+  purgerCorbeille();
+  return stmt(`UPDATE notes SET deleted_at = datetime('now') WHERE id = :id AND ${VISIBLE}`).run({
+    id,
+    userId,
+  }).changes;
+}
+
+/** La dernière supprimée d'abord : c'est presque toujours celle qu'on vient chercher. */
+export function listTrash(userId) {
+  // Une note échue mais pas encore effacée ne se montre plus.
+  return lister(
+    `${A_LA_CORBEILLE} AND datetime(deleted_at, '${CONSERVATION}') > datetime('now')`,
+    'n.deleted_at DESC, n.id DESC',
+    userId,
+  );
+}
+
+/** @returns {object|null} la note rendue à la liste, épingle et version comprises. */
+export function restoreNote(id, userId) {
+  const { changes } = stmt(
+    `UPDATE notes SET deleted_at = NULL WHERE id = :id AND ${A_LA_CORBEILLE}`,
+  ).run({ id, userId });
+  return changes === 0 ? null : getNote(id, userId);
+}
+
+/** Efface pour de bon — depuis la corbeille seulement, jamais une note vivante. */
+export function deleteForever(id, userId) {
+  return stmt(`DELETE FROM notes WHERE id = :id AND ${A_LA_CORBEILLE}`).run({ id, userId }).changes;
+}
+
+/** Vide ce que cette personne voit : les notes privées de l'autre y restent. */
+export function emptyTrash(userId) {
+  return stmt(`DELETE FROM notes WHERE ${A_LA_CORBEILLE}`).run({ userId }).changes;
+}
+
+export function purgerCorbeille() {
+  stmt(`DELETE FROM notes WHERE datetime(deleted_at, '${CONSERVATION}') <= datetime('now')`).run();
 }
