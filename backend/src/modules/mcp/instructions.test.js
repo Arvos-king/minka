@@ -19,6 +19,11 @@ describe('les noms des outils', () => {
       'poser_repas',
       'enregistrer_recette',
       'modifier_recette',
+      'lire_taches',
+      'ajouter_taches',
+      'modifier_tache',
+      'cocher_taches',
+      'supprimer_taches',
     ]);
   });
 
@@ -31,6 +36,11 @@ describe('les noms des outils', () => {
       'plan_meals',
       'save_recipe',
       'edit_recipe',
+      'read_tasks',
+      'add_tasks',
+      'edit_task',
+      'check_off_tasks',
+      'delete_tasks',
     ]);
   });
 });
