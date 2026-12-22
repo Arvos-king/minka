@@ -81,6 +81,70 @@ export const TEXTES = {
           'changent ; une liste fournie (ingrédients, étapes, étiquettes) remplace l’ancienne en entier.',
         id: 'L’identifiant donné par lister_recettes.',
       },
+      lireTaches: {
+        nom: 'lire_taches',
+        titre: 'Lire les tâches du foyer',
+        description:
+          'Les tâches à faire, par échéance, celles sans date à la fin : titre, date, heure, enRetard, ' +
+          'rythme, pour (la personne ; null = tout le monde), liste, note et sousTaches. La réponse ' +
+          'donne aussi la date et l’heure, les noms des personnes et des listes, et moi : le nom de la ' +
+          'personne qui te parle. À lire avant d’ajouter, de modifier ou de cocher.',
+        faites: (max) => `true : les ${max} dernières tâches faites, au lieu de celles à faire.`,
+      },
+      ajouterTaches: {
+        nom: 'ajouter_taches',
+        titre: 'Ajouter des tâches',
+        description:
+          'Ajoute jusqu’à vingt tâches d’un coup. Seul le titre est requis ; ne remplis que ce que la ' +
+          'personne a dit. Les personnes et les listes se désignent par leur nom, tel que lire_taches ' +
+          'le donne : un nom inconnu fait tout refuser. Pas pour ce qui s’achète au supermarché : ' +
+          'cela va dans la liste de courses de Minka, que tu ne vois pas.',
+      },
+      modifierTache: {
+        nom: 'modifier_tache',
+        titre: 'Modifier une tâche',
+        description:
+          'Change une tâche : la reporter, la confier à quelqu’un, la ranger dans une liste. Seuls les ' +
+          'champs fournis changent, et null vide un champ. sousTaches remplace toute la liste : redonne ' +
+          'celles à garder, qui restent cochées si elles l’étaient. Pour dire qu’une tâche est faite : ' +
+          'cocher_taches.',
+        decalerLaSuite:
+          'Pour une tâche qui se répète. Par défaut, changer sa date ne reporte que cette fois-ci. ' +
+          'true : les suivantes se comptent aussi depuis la nouvelle date.',
+      },
+      cocherTaches: {
+        nom: 'cocher_taches',
+        titre: 'Cocher des tâches',
+        description:
+          'Marque des tâches comme faites. Une tâche qui se répète ne se termine pas : elle repart, et ' +
+          'revientLe donne sa prochaine date. N’appelle donc jamais l’outil deux fois pour la même. ' +
+          'Seulement quand la personne dit que c’est fait.',
+        faites: 'false : remettre à faire une tâche cochée par erreur.',
+      },
+      supprimerTaches: {
+        nom: 'supprimer_taches',
+        titre: 'Supprimer des tâches',
+        description:
+          'Supprime des tâches. Seulement à la demande explicite de la personne : une tâche faite se ' +
+          'coche, elle ne se supprime pas. Réparable pendant un jour, avec annuler: true et les mêmes ' +
+          'identifiants.',
+        annuler: 'true : rendre ces tâches supprimées il y a moins d’un jour.',
+      },
+    },
+
+    /** Ce qu'une tâche peut porter. */
+    champsDeTache: {
+      id: 'L’identifiant donné par lire_taches.',
+      date: 'L’échéance, AAAA-MM-JJ.',
+      heure:
+        'HH:MM, avec une date. Une notification part alors sur les téléphones : seulement si la ' +
+        'personne donne une heure ou demande un rappel.',
+      rythme: 'La tâche revient à chaque jour, semaine, mois, trimestre, semestre ou an. Demande une date.',
+      pour: 'Le nom d’une personne du foyer. null : tout le monde.',
+      liste: 'Le nom d’une liste existante. null : sans liste.',
+      importante: 'Marquée d’un drapeau.',
+      note: 'Une précision courte, 500 caractères au plus.',
+      sousTaches: 'Les étapes, dans l’ordre.',
     },
 
     /** Ce qu'une recette peut porter, dans les mots de Claude. */
@@ -106,6 +170,16 @@ export const TEXTES = {
       planningChange:
         'Le planning a changé pendant la pose — quelqu’un y a touché depuis Minka —, et rien n’y a ' +
         'été écrit. Les recettes, elles, sont enregistrées. Relis le planning, puis repose.',
+      dateRequise: 'Une heure ou un rythme demandent une date.',
+      personneInconnue: (noms, connues) =>
+        `Rien n’a été écrit. Personne de ce nom dans le foyer : ${noms}. Les personnes : ${connues}.`,
+      listeInconnue: (noms, connues) =>
+        `Rien n’a été écrit. Aucune liste de ce nom, ou plusieurs : ${noms}. Les listes : ${connues}. ` +
+        'Une liste se crée dans Minka.',
+      tacheInconnue: (ids) =>
+        `Rien n’a été écrit. Ces tâches n’existent pas, ou plus : ${ids}. Relis avec lire_taches.`,
+      arretEnRoute: (titre, message) =>
+        `Arrêté à « ${titre} » (${message}) : ni elle ni les suivantes n’ont été traitées.`,
       minkaARepondu: (statut) => `Minka a répondu ${statut}.`,
       detail: (champ, message) => `${champ} : ${message}`,
     },
@@ -117,6 +191,8 @@ export const TEXTES = {
     },
 
     bilan: {
+      doublons: (titres) =>
+        `Une tâche du même titre était déjà à faire : ${titres}. Demande s’il faut garder les deux.`,
       sansRecettes:
         'Le module recettes ne répond pas : tout a été posé en texte libre, sans recette ni ingrédients.',
       conservees: (liste) =>
@@ -251,6 +327,69 @@ export const TEXTES = {
           'provided (ingredients, etapes, etiquettes) replaces the old one entirely.',
         id: 'The id given by list_recipes.',
       },
+      lireTaches: {
+        nom: 'read_tasks',
+        titre: 'Read the household’s tasks',
+        description:
+          'The tasks to do, by due date, undated ones last: titre (title), date, heure (time), enRetard ' +
+          '(overdue), rythme (repeats every), pour (who it is for; null = everyone), liste (list), note ' +
+          'and sousTaches (subtasks). The answer also gives today’s date and time, the names of the ' +
+          'people (personnes) and lists (listes), and moi: the name of the person talking to you. Read ' +
+          'it before adding, editing or checking off.',
+        faites: (max) => `true: the last ${max} done tasks, instead of the ones to do.`,
+      },
+      ajouterTaches: {
+        nom: 'add_tasks',
+        titre: 'Add tasks',
+        description:
+          'Adds up to twenty tasks at once. Only the title (titre) is required; fill in only what the ' +
+          'person said. People and lists are given by name, as read_tasks returns them: an unknown name ' +
+          'makes it refuse everything. Not for groceries: those go to Minka’s shopping list, which you ' +
+          'cannot see.',
+      },
+      modifierTache: {
+        nom: 'edit_task',
+        titre: 'Edit a task',
+        description:
+          'Changes a task: postpone it, give it to someone, put it in a list. Only the fields provided ' +
+          'change, and null empties a field. sousTaches replaces the whole list: give back the ones to ' +
+          'keep, which stay ticked if they were. To say a task is done: check_off_tasks.',
+        decalerLaSuite:
+          'For a repeating task. By default, changing its date only postpones this occurrence. ' +
+          'true: the next ones are counted from the new date too.',
+      },
+      cocherTaches: {
+        nom: 'check_off_tasks',
+        titre: 'Check off tasks',
+        description:
+          'Marks tasks as done. A repeating task does not end: it starts again, and revientLe gives its ' +
+          'next date. So never call the tool twice for the same one. Only when the person says it is done.',
+        faites: 'false: put back to do a task checked off by mistake.',
+      },
+      supprimerTaches: {
+        nom: 'delete_tasks',
+        titre: 'Delete tasks',
+        description:
+          'Deletes tasks. Only if the person explicitly asks: a done task is checked off, not deleted. ' +
+          'Can be undone for a day, with annuler: true and the same ids.',
+        annuler: 'true: bring back these tasks, deleted less than a day ago.',
+      },
+    },
+
+    champsDeTache: {
+      id: 'The id given by read_tasks.',
+      date: 'The due date, YYYY-MM-DD.',
+      heure:
+        'HH:MM, with a date. A notification is then sent to the phones: only if the person gives a ' +
+        'time or asks for a reminder.',
+      rythme:
+        'The task comes back every jour (day), semaine (week), mois (month), trimestre (quarter), ' +
+        'semestre (six months) or an (year). Needs a date.',
+      pour: 'The name of someone in the household. null: everyone.',
+      liste: 'The name of an existing list. null: no list.',
+      importante: 'Flagged.',
+      note: 'A short detail, 500 characters at most.',
+      sousTaches: 'The steps, in order: titre, and faite if it is done.',
     },
 
     champs: {
@@ -276,6 +415,16 @@ export const TEXTES = {
         'The meal plan changed while the meals were being planned — someone edited it in Minka — and ' +
         'nothing was written to it. The recipes, however, are saved. Read the meal plan again, then ' +
         'plan again.',
+      dateRequise: 'A time or a repeat interval needs a date.',
+      personneInconnue: (noms, connues) =>
+        `Nothing was written. Nobody by that name in the household: ${noms}. The people: ${connues}.`,
+      listeInconnue: (noms, connues) =>
+        `Nothing was written. No list by that name, or several: ${noms}. The lists: ${connues}. ` +
+        'Lists are created in Minka.',
+      tacheInconnue: (ids) =>
+        `Nothing was written. These tasks do not exist, or no longer do: ${ids}. Read again with read_tasks.`,
+      arretEnRoute: (titre, message) =>
+        `Stopped at “${titre}” (${message}): neither it nor the following ones were handled.`,
       minkaARepondu: (statut) => `Minka answered ${statut}.`,
       detail: (champ, message) => `${champ}: ${message}`,
     },
@@ -287,6 +436,8 @@ export const TEXTES = {
     },
 
     bilan: {
+      doublons: (titres) =>
+        `A task with the same title was already to do: ${titres}. Ask whether to keep both.`,
       sansRecettes:
         'The recipes module is not responding: everything was planned as plain text, with no recipe ' +
         'or ingredients.',

@@ -631,6 +631,9 @@ recettes entières comprises, étapes, parts et étiquettes, prêtes pour le mod
 cuisine. Plus de bloc de texte à coller, plus de recette à reprendre une à une
 pour y ajouter sa préparation.
 
+Il tient aussi les **tâches** : « ajoute d'appeler le plombier jeudi », « qu'est-ce
+qui est en retard ? », « c'est fait ».
+
 | Outil | Effet |
 | --- | --- |
 | `lire_planning` | Le planning jour par jour, cases vides comprises. Sans paramètre : les quatre semaines passées, la courante et la suivante, et la date du jour |
@@ -640,13 +643,19 @@ pour y ajouter sa préparation.
 | `poser_repas` | Pose jusqu'à quatorze repas, recettes comprises |
 | `enregistrer_recette` | Garde une recette au répertoire sans la planifier |
 | `modifier_recette` | Réécrit une recette existante — à la demande explicite seulement |
+| `lire_taches` | Ce qui reste à faire, avec la date du jour et les noms des personnes et des listes ; ou les cinquante dernières tâches faites |
+| `ajouter_taches` | Ajoute jusqu'à vingt tâches, sous-tâches comprises |
+| `modifier_tache` | Reporte, confie, range ou corrige une tâche |
+| `cocher_taches` | Marque des tâches comme faites, ou les remet à faire |
+| `supprimer_taches` | Supprime des tâches — et les rend, pendant un jour, avec `annuler: true` |
 
 Module sans interface, comme la sauvegarde. Un outil n'est proposé que si le
 module dont il dépend est monté : sans frigo, Claude ne voit pas `lire_frigo`.
 
 Sur une instance anglaise ([Langue](#langue)), les outils portent des noms
 anglais — `read_meal_plan`, `list_recipes`, `read_recipe`, `read_fridge`,
-`plan_meals`, `save_recipe`, `edit_recipe` — et leurs descriptions comme les
+`plan_meals`, `save_recipe`, `edit_recipe`, `read_tasks`, `add_tasks`,
+`edit_task`, `check_off_tasks`, `delete_tasks` — et leurs descriptions comme les
 instructions sont en anglais. Les champs JSON échangés, eux, restent ceux de
 l'API du connecteur (`plat`, `creneau`, `aPreparation`…) : les instructions
 anglaises les expliquent. En français, noms, descriptions et instructions sont
@@ -667,6 +676,19 @@ d'un outil. Ensuite :
 - **le planning se relit avant d'écrire**, et chaque case s'écrit sous
   condition de ce qu'on y a lu — la garde qui protège déjà « Annuler » : si
   l'autre a touché la semaine entre-temps, rien n'est écrit.
+
+Pour les tâches, une demande claire vaut accord : redemander à chaque « ajoute »
+lasserait vite. Les garde-fous sont ailleurs :
+
+- **personnes et listes se citent par leur nom**, jamais par un numéro. Un nom
+  inconnu, ou porté par deux listes, fait tout refuser avant d'écrire ;
+- **reporter une tâche récurrente ne décale pas son rythme**, comme « Demain »
+  dans l'interface, sauf `decalerLaSuite: true` ;
+- **une suppression se rattrape** pendant un jour ;
+- une tâche ajoutée sous un titre déjà à faire est signalée : c'est souvent un
+  appel rejoué après une coupure.
+
+Claude ne crée ni ne supprime de liste, et ne voit pas les courses.
 
 **L'accès est délivré par Pocket-ID, pas par Minka.** Claude présente un jeton
 que Pocket-ID a signé après une connexion par passkey ; le connecteur en
@@ -724,7 +746,8 @@ exposé sur Internet qui vérifierait mal ses jetons serait la pire des trappes.
 `https://claude.com/api/mcp/auth_callback` — Anthropic annonce que la seconde
 remplacera un jour la première. Puis, dans **Réglages > API**, créer l'API
 « Minka » : identifiant de ressource = `MCP_RESOURCE_URL` exactement, une
-permission (`menus`), et l'accès accordé au client « Claude ».
+permission (`menus`), et l'accès accordé au client « Claude ». Malgré son nom, elle
+ouvre tous les outils, tâches comprises.
 
 Le client se déclare à la main : Pocket-ID n'offre ni l'enregistrement
 automatique des clients, ni, tant qu'on ne l'y autorise pas, l'identité publiée

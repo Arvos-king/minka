@@ -407,7 +407,8 @@ times follow the server's time zone (`TZ`).
 In a Claude project on claude.ai, Claude can read what you have eaten lately,
 your recipes and your fridge, suggest the week's meals and — once you agree —
 put them in Minka, full recipes included: steps, servings and tags, ready for
-cooking mode. No more copying and pasting. It goes through the MCP protocol, at
+cooking mode. It can also read, add, edit and check off the household's tasks. No
+more copying and pasting. It goes through the MCP protocol, at
 `/api/mcp`.
 
 | Tool | What it does |
@@ -419,6 +420,11 @@ cooking mode. No more copying and pasting. It goes through the MCP protocol, at
 | `plan_meals` | Plans up to fourteen meals at once, recipes included |
 | `save_recipe` | Saves a recipe to the collection without planning it |
 | `edit_recipe` | Rewrites an existing recipe — only when explicitly asked |
+| `read_tasks` | What is left to do, with today's date and the names of the people and lists; or the last fifty done tasks |
+| `add_tasks` | Adds up to twenty tasks, subtasks included |
+| `edit_task` | Postpones, assigns, files or corrects a task |
+| `check_off_tasks` | Marks tasks as done, or puts them back to do |
+| `delete_tasks` | Deletes tasks — and brings them back, for a day, with `annuler: true` |
 
 A tool is only offered when the module it relies on is there. The JSON fields
 the tools exchange keep their French names (`plat`, `creneau`,
@@ -433,6 +439,9 @@ using a tool, by default. Then:
 - **the household's recipe stands**: a recipe that already has its method is
   never rewritten by planning or saving — only `edit_recipe` changes it, at
   your explicit request;
+- **tasks**: a clear request is enough, but an unknown person or list name makes
+  the tool refuse before writing anything, and a deletion can be undone for a
+  day;
 - **everything is written in the name** of the person who connected Claude, as
   if they had typed it.
 

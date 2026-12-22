@@ -5,7 +5,8 @@ import { T } from './textes.js';
 
 /**
  * Le connecteur Claude : un serveur MCP qui laisse Claude lire le planning, le
- * répertoire et le frigo, et poser la semaine qu'on a préparée ensemble.
+ * répertoire et le frigo, poser la semaine qu'on a préparée ensemble, et tenir
+ * les tâches du foyer.
  *
  * Module sans interface, comme la sauvegarde. Il est **public** au sens du
  * socle (`requiresAuth: false`) parce qu'il ne reconnaît pas le cookie de

@@ -16,6 +16,7 @@ import { z } from 'zod';
 
 import { isoDate } from '../../lib/schemas.js';
 import { ErreurMinka, appelerMinka } from './interne.js';
+import { enregistrerOutilsTaches } from './outilsTaches.js';
 import { T } from './textes.js';
 import {
   JOURS_MAX,
@@ -90,7 +91,7 @@ const echec = (message) => ({ isError: true, content: [{ type: 'text', text: mes
 /**
  * @param {import('@modelcontextprotocol/server').McpServer} serveur
  * @param {object} p
- * @param {{id: number, username: string}} p.compte  la personne connectée
+ * @param {{id: number, username: string, display_name: string}} p.compte  la personne connectée
  * @param {string[]} p.modules                       les modules montés
  */
 export function enregistrerOutils(serveur, { compte, modules }) {
@@ -108,6 +109,10 @@ export function enregistrerOutils(serveur, { compte, modules }) {
       }
     });
   };
+
+  if (modules.includes('tasks')) {
+    enregistrerOutilsTaches({ outil, appeler, reussite, echec, lecture: LECTURE, compte });
+  }
 
   // --- Planning ---------------------------------------------------------------
 
