@@ -16,6 +16,7 @@ import {
   deviceSchema,
   forgetDeviceSchema,
   listQuerySchema,
+  moveUnlistedSchema,
   orderSchema,
   purgeQuerySchema,
   subtaskParamsSchema,
@@ -31,10 +32,12 @@ import {
   deleteCompleted,
   deleteList,
   deleteTask,
+  deleteUnlisted,
   getList,
   getTask,
   listLists,
   listTasks,
+  moveUnlisted,
   reorderTasks,
   restoreTask,
   setSubtaskDone,
@@ -191,4 +194,16 @@ router.delete('/lists/:id', validate({ params: taskParamsSchema }), (req, res) =
   if (deleteList(req.valid.params.id) === 0) throw listNotFound();
 
   res.json({ ok: true });
+});
+
+// --- Tâches sans liste -------------------------------------------------------
+
+router.put('/unlisted', validate({ body: moveUnlistedSchema }), (req, res) => {
+  const { listId } = req.valid.body;
+  verifierListe(listId);
+  res.json({ ids: moveUnlisted(listId) });
+});
+
+router.delete('/unlisted', (req, res) => {
+  res.json({ ids: deleteUnlisted() });
 });

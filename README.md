@@ -896,6 +896,9 @@ d'écran, vaut partout.
 - une **liste** a un nom, une couleur et un symbole facultatif. La supprimer ne
   supprime pas ses tâches : elles passent dans « Sans liste », comme celles
   d'avant les listes ;
+- **« Sans liste » n'est pas une liste**, seulement les tâches qui n'en ont pas :
+  elle disparaît une fois vide. « Modifier » y propose de tout ranger d'un coup
+  dans une liste, existante ou nouvelle, ou de tout supprimer ;
 - une tâche ajoutée depuis une vue **s'y trouve** : datée du jour depuis
   « Aujourd'hui », rangée dans la liste ouverte, marquée d'un drapeau depuis
   « Importantes » ;
@@ -947,6 +950,8 @@ d'écran, vaut partout.
 | `POST /api/tasks/lists` | Création d'une liste |
 | `PATCH /api/tasks/lists/:id` | Nom, couleur, symbole |
 | `DELETE /api/tasks/lists/:id` | Suppression — ses tâches restent, sans liste |
+| `PUT /api/tasks/unlisted` | Range toutes les tâches sans liste dans `listId` |
+| `DELETE /api/tasks/unlisted` | Les supprime toutes, annulable un jour durant |
 
 Le calcul d'échéance repart toujours de la date d'origine (`anchor_on`) plutôt
 que de la précédente valeur calculée. C'est ce qui évite la dérive d'une tâche

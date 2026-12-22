@@ -106,6 +106,18 @@ export const TEXTES = {
         'Ses tâches ne seront pas supprimées : elles passeront dans « Sans liste ».',
     },
 
+    sansListe: {
+      explication: (n) =>
+        n > 1 ? `Où ranger ces ${n} tâches, faites comprises ?` : 'Où ranger cette tâche ?',
+      avertissement: (n) =>
+        n > 1
+          ? `Les ${n} tâches sans liste seront supprimées, faites ou non.`
+          : 'La tâche sans liste sera supprimée.',
+      rangees: (n, liste) =>
+        `${n} tâche${n > 1 ? 's rangées' : ' rangée'} dans « ${liste} ».`,
+      supprimees: (n) => `${n} tâche${n > 1 ? 's supprimées' : ' supprimée'}.`,
+    },
+
     feuille: {
       modifier: 'Modifier la tâche',
       nouvelle: 'Nouvelle tâche',
@@ -247,6 +259,17 @@ export const TEXTES = {
       sansSigne: 'No symbol',
       supprimer: 'Delete list',
       suppressionSansPerte: 'Its tasks will not be deleted: they will move to “No list”.',
+    },
+
+    sansListe: {
+      explication: (n) =>
+        n > 1 ? `Where should these ${n} tasks go, done ones included?` : 'Where should this task go?',
+      avertissement: (n) =>
+        n > 1
+          ? `The ${n} tasks without a list will be deleted, done or not.`
+          : 'The task without a list will be deleted.',
+      rangees: (n, liste) => `${n} task${n > 1 ? 's' : ''} moved to “${liste}”.`,
+      supprimees: (n) => `${n} task${n > 1 ? 's' : ''} deleted.`,
     },
 
     feuille: {

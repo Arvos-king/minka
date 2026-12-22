@@ -237,6 +237,25 @@ export function useTasks() {
     [refresh],
   );
 
+  const moveUnlisted = useCallback(
+    async (liste) => {
+      const { ids } = await tasksApi.moveUnlisted(liste.id);
+      await refresh({ silent: true });
+      proposerAnnulation(T.sansListe.rangees(ids.length, liste.name), () =>
+        Promise.all(ids.map((id) => tasksApi.update(id, { listId: null }))),
+      );
+    },
+    [refresh, proposerAnnulation],
+  );
+
+  const removeUnlisted = useCallback(async () => {
+    const { ids } = await tasksApi.removeUnlisted();
+    await refresh({ silent: true });
+    proposerAnnulation(T.sansListe.supprimees(ids.length), () =>
+      Promise.all(ids.map((id) => tasksApi.restore(id))),
+    );
+  }, [refresh, proposerAnnulation]);
+
   return {
     tasks,
     lists: lists ?? AUCUNE_LISTE,
@@ -257,5 +276,7 @@ export function useTasks() {
     purgeCompleted,
     saveList,
     removeList,
+    moveUnlisted,
+    removeUnlisted,
   };
 }
