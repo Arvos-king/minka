@@ -275,12 +275,15 @@ export function updateTask(id, changements) {
   })();
 }
 
+const oublierAnciennesSuppressions = () =>
+  stmt("DELETE FROM tasks WHERE deleted_at < datetime('now', '-1 day')").run();
+
 /**
  * Met la tâche de côté. Les suppressions de plus d'un jour deviennent
  * définitives au passage : pas besoin d'une tâche de fond pour si peu.
  */
 export function deleteTask(id) {
-  stmt("DELETE FROM tasks WHERE deleted_at < datetime('now', '-1 day')").run();
+  oublierAnciennesSuppressions();
   return stmt(
     "UPDATE tasks SET deleted_at = datetime('now') WHERE id = ? AND deleted_at IS NULL",
   ).run(id).changes;
@@ -368,4 +371,28 @@ export function updateList(id, fields) {
 /** Ses tâches ne disparaissent pas : elles se retrouvent sans liste. */
 export function deleteList(id) {
   return stmt('DELETE FROM task_lists WHERE id = ?').run(id).changes;
+}
+
+// --- Tâches sans liste -------------------------------------------------------
+
+/*
+ * Les deux rendent les identifiants touchés : c'est ce qui permet d'annuler,
+ * alors que l'autre a pu ajouter une tâche sans liste entre-temps.
+ */
+
+const SANS_LISTE = 'list_id IS NULL AND deleted_at IS NULL';
+
+/** Range toutes les tâches sans liste, faites comprises, à la fin d'une liste. */
+export function moveUnlisted(listId) {
+  return stmt(`UPDATE tasks SET list_id = ?, position = NULL WHERE ${SANS_LISTE} RETURNING id`)
+    .all(listId)
+    .map((row) => row.id);
+}
+
+/** Les met de côté, comme une suppression à l'unité. */
+export function deleteUnlisted() {
+  oublierAnciennesSuppressions();
+  return stmt(`UPDATE tasks SET deleted_at = datetime('now') WHERE ${SANS_LISTE} RETURNING id`)
+    .all()
+    .map((row) => row.id);
 }

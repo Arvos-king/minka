@@ -24,4 +24,8 @@ export const tasksApi = {
   createList: (list) => api.post('/tasks/lists', list),
   updateList: (id, fields) => api.patch(`/tasks/lists/${id}`, fields),
   removeList: (id) => api.delete(`/tasks/lists/${id}`),
+
+  /** Toutes les tâches sans liste d'un coup ; rend leurs identifiants. */
+  moveUnlisted: (listId) => api.put('/tasks/unlisted', { listId }),
+  removeUnlisted: () => api.delete('/tasks/unlisted'),
 };

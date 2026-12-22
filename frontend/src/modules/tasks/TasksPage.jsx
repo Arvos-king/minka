@@ -9,6 +9,7 @@ import { AccueilTaches } from './components/AccueilTaches.jsx';
 import { AjoutRapide } from './components/AjoutRapide.jsx';
 import { BarreAnnulation } from './components/BarreAnnulation.jsx';
 import { ListSheet } from './components/ListSheet.jsx';
+import { SansListeSheet } from './components/SansListeSheet.jsx';
 import { TaskSheet } from './components/TaskSheet.jsx';
 import { VueTaches } from './components/VueTaches.jsx';
 import { T } from './textes.js';
@@ -37,6 +38,8 @@ export function TasksPage() {
     purgeCompleted,
     saveList,
     removeList,
+    moveUnlisted,
+    removeUnlisted,
   } = useTasks();
   const { people, addPerson, renamePerson, removePerson } = usePeople();
   const rappels = useRappels();
@@ -49,7 +52,9 @@ export function TasksPage() {
 
   const [saisie, setSaisie] = useState(null); // une tâche ; sans `id`, une nouvelle
   const [ajoutOuvert, setAjoutOuvert] = useState(false);
-  const [reglageListe, setReglageListe] = useState(null); // {} = nouvelle liste
+  // {} = nouvelle liste ; `accueille` : elle reçoit les tâches sans liste.
+  const [reglageListe, setReglageListe] = useState(null);
+  const [reglageSansListe, setReglageSansListe] = useState(false);
   const [gestionMembres, setGestionMembres] = useState(false);
   const [filtre, setFiltre] = useState(null); // null = tout le monde
 
@@ -155,6 +160,7 @@ export function TasksPage() {
           filtree={filtre !== null}
           onRetour={revenir}
           onModifierListe={setReglageListe}
+          onModifierSansListe={() => setReglageSansListe(true)}
           onToggle={toggleTask}
           onToggleSubtask={toggleSubtask}
           onEdit={setSaisie}
@@ -208,15 +214,42 @@ export function TasksPage() {
           liste={reglageListe.id ? reglageListe : null}
           onSave={async (liste) => {
             const enregistree = await saveList(liste);
+            const { accueille } = reglageListe;
             setReglageListe(null);
             // On vient de créer une liste pour la remplir : autant y entrer.
-            if (!liste.id) navigate(adresseVue({ type: 'liste', id: enregistree.id }));
+            // « Sans liste » s'est vidée : elle ne doit pas rester derrière.
+            if (!liste.id) {
+              navigate(adresseVue({ type: 'liste', id: enregistree.id }), { replace: accueille });
+            }
+            if (accueille) await moveUnlisted(enregistree);
           }}
           onDelete={async (id) => {
             await removeList(id);
             setReglageListe(null);
           }}
           onClose={() => setReglageListe(null)}
+        />
+      )}
+
+      {reglageSansListe && (
+        <SansListeSheet
+          nombre={tasks.filter((task) => (task.listId ?? null) === null).length}
+          lists={lists}
+          onRanger={async (liste) => {
+            await moveUnlisted(liste);
+            setReglageSansListe(false);
+            navigate(adresseVue({ type: 'liste', id: liste.id }), { replace: true });
+          }}
+          onNouvelleListe={() => {
+            setReglageSansListe(false);
+            setReglageListe({ accueille: true });
+          }}
+          onSupprimer={async () => {
+            await removeUnlisted();
+            setReglageSansListe(false);
+            revenir();
+          }}
+          onClose={() => setReglageSansListe(false)}
         />
       )}
 

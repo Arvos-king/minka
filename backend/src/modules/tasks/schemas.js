@@ -150,6 +150,9 @@ export const createListSchema = z.object({
   emoji: emoji.default(null),
 });
 
+/** Où ranger les tâches sans liste. */
+export const moveUnlistedSchema = z.object({ listId: z.number().int().positive() });
+
 export const updateListSchema = z
   .object({ name: name.optional(), color: color.optional(), emoji: emoji.optional() })
   .refine((value) => Object.keys(value).length > 0, {

@@ -25,6 +25,7 @@ export function VueTaches({
   filtree,
   onRetour,
   onModifierListe,
+  onModifierSansListe,
   onToggle,
   onToggleSubtask,
   onEdit,
@@ -50,6 +51,10 @@ export function VueTaches({
   // voir où tombe le reste.
   const rangeable = vue.type === 'liste' && !filtree && aFaire.length > 1;
   const rangement = enRangement && rangeable;
+
+  // Même réserve : « tout ranger » dépasserait ce que le filtre montre.
+  const sansListe = vue.type === 'liste' && vue.id === null && !filtree;
+  const aRegler = liste || (sansListe && aFaire.length + faites.length > 0);
 
   // Les autres vues sont des regards transversaux : y vider les tâches faites
   // en effacerait dans des listes qu'on n'a pas sous les yeux.
@@ -94,10 +99,10 @@ export function VueTaches({
               {T.rangement.reordonner}
             </button>
           )}
-          {liste && (
+          {aRegler && (
             <button
               type="button"
-              onClick={() => onModifierListe(liste)}
+              onClick={() => (liste ? onModifierListe(liste) : onModifierSansListe())}
               className="min-h-11 text-sm font-medium text-accent"
             >
               {T.listes.modifier}
